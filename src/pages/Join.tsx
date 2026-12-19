@@ -5,12 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { claimMembership } from '../lib/db';
 
 export function JoinPage() {
-  const { user, member, refresh } = useAuth();
+  const { user, admin, loading, refresh } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  if (loading) return <div className="loading">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (member) return <Navigate to="/" replace />;
+  if (admin) return <Navigate to="/" replace />;
 
   async function resend() {
     setError('');
