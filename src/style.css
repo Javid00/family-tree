@@ -27,6 +27,31 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .notice { color: #1d5a3a; background: #edf8f1; border-radius: 8px; padding: 10px; }
 .loading { min-height: 100vh; display: grid; place-items: center; }
 
+.auth-page-family { background: radial-gradient(ellipse at 18% 18%, #e8efdf 0, transparent 38%), linear-gradient(140deg, #f8f4e9, #eef2e9); }
+.auth-layout { width: min(1080px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: center; gap: clamp(24px, 6vw, 72px); }
+.auth-story { max-width: 560px; padding: 12px; }
+.family-eyebrow { margin: 0 0 10px; color: #638256; font-size: .75rem; font-weight: 800; letter-spacing: .14em; }
+.auth-story h2 { max-width: 500px; margin: 0; color: #203d31; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.4rem, 5vw, 4.4rem); font-weight: 500; line-height: 1.04; letter-spacing: -.04em; }
+.auth-story > p:not(.family-eyebrow) { max-width: 420px; margin: 18px 0 0; color: #54685a; font-size: 1.05rem; line-height: 1.65; }
+.family-tree-art { display: block; width: 100%; height: auto; overflow: visible; }
+.auth-family-art { max-width: 470px; margin: 12px auto -16px; }
+.family-tree-canopy { fill: #dbe8d5; opacity: .8; }
+.family-tree-canopy--two { fill: #e6eddc; }
+.family-tree-canopy--three { fill: #d3e2ce; }
+.family-tree-branch { fill: none; stroke: #668663; stroke-width: 10; stroke-linecap: round; }
+.family-tree-root { fill: none; stroke: #668663; stroke-width: 7; stroke-linecap: round; }
+.family-tree-leaves { fill: #a7bf91; }
+.family-avatar__halo { fill: #fffdf8; stroke: #fffdf8; stroke-width: 4; }
+.family-avatar__head, .family-avatar__body { fill: #426d51; }
+.family-avatar--gold .family-avatar__head, .family-avatar--gold .family-avatar__body { fill: #bd8c3d; }
+.family-avatar--rose .family-avatar__head, .family-avatar--rose .family-avatar__body { fill: #a96d66; }
+.family-avatar--blue .family-avatar__head, .family-avatar--blue .family-avatar__body { fill: #587b92; }
+.auth-card { border-color: #e3e3d6; border-radius: 20px; box-shadow: 0 24px 70px rgb(40 61 46 / 14%); }
+.auth-card-heading h1 { margin: 0; color: #203d31; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; font-weight: 600; }
+.auth-card-heading > p:last-child { margin: 6px 0 0; color: #69786d; }
+.auth-page-family .segmented .active, .auth-page-family .primary { background: #356847 !important; border-color: #356847 !important; }
+.auth-page-family .auth-card button:focus-visible { outline-color: #7d9d65; }
+
 .app-shell { min-height: 100vh; display: grid; grid-template-rows: auto auto 1fr; }
 .topbar { z-index: 10; min-height: 72px; display: grid; grid-template-columns: auto minmax(180px, 240px) minmax(220px, 420px) auto; align-items: center; gap: 16px; padding: 10px 16px; background: white; border-bottom: 1px solid #d7deea; }
 .topbar h1 { margin: 0; font-size: 1.25rem; }
@@ -38,6 +63,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .app-tabs button.active { background: #17233c; color: white; border-color: #17233c; }
 .app-tabs button:disabled { opacity: .55; cursor: not-allowed; }
 .access-page { padding: 20px; }
+.family-welcome { max-width: 1400px; min-height: 190px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 350px); align-items: center; gap: 18px; overflow: hidden; margin: 0 auto 18px; padding: 12px 30px 0 32px; border-color: #dce5d6; background: linear-gradient(115deg, #fffdf6 0%, #f0f5e9 100%); }
+.family-welcome h2 { margin: 0; color: #203d31; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.7rem, 3vw, 2.45rem); font-weight: 600; letter-spacing: -.025em; }
+.family-welcome p:not(.family-eyebrow) { max-width: 570px; margin: 9px 0 18px; color: #586d5e; line-height: 1.6; }
+.family-welcome-art { width: min(100%, 340px); justify-self: center; align-self: end; margin-bottom: -24px; }
 .access-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; max-width: 1400px; margin: 0 auto; }
 .access-card { padding: 18px; }
 .access-card h2 { margin: 0 0 12px; }
@@ -93,6 +122,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 @media (max-width: 700px) {
   .app-shell { height: auto; min-height: 100vh; }
+  .auth-layout { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
+  .auth-story { padding: 8px 4px 0; }
+  .auth-story h2 { font-size: clamp(2.2rem, 12vw, 3.2rem); }
+  .auth-story > p:not(.family-eyebrow) { margin-top: 12px; font-size: .95rem; }
+  .auth-family-art { width: min(100%, 320px); margin: 0 auto -22px; }
+  .auth-card { width: 100%; padding: 24px; }
   .topbar { grid-template-columns: 1fr auto; }
   .tree-picker, .topbar .search, .signed-in-as { grid-column: 1 / -1; }
   .tree-picker { grid-row: 2; }
@@ -101,10 +136,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
   .relative-list div { grid-template-columns: 1fr; }
   .access-page { padding: 12px; }
+  .family-welcome { grid-template-columns: 1fr; gap: 0; padding: 22px 22px 0; }
+  .family-welcome-art { width: min(100%, 260px); margin-top: -6px; margin-bottom: -20px; }
 }
 
 @media (prefers-color-scheme: dark) {
   :root { color: #eef3ff; background: #101827; }
+  .auth-page-family { background: radial-gradient(ellipse at 18% 18%, #25372a 0, transparent 38%), linear-gradient(140deg, #18251f, #101827); }
+  .auth-story h2, .auth-card-heading h1, .family-welcome h2 { color: #edf5e6; }
+  .auth-story > p:not(.family-eyebrow), .auth-card-heading > p:last-child, .family-welcome p:not(.family-eyebrow) { color: #c1d0c0; }
+  .family-welcome { background: linear-gradient(115deg, #1d2c24 0%, #223126 100%); border-color: #3c5743; }
+  .auth-card { border-color: #39465a; }
+  .family-avatar__halo { fill: #1a2435; stroke: #1a2435; }
   .card, .topbar, .person-panel, .search-results, .app-tabs { background: #1a2435; border-color: #39465a; }
   .auth-card input, .person-panel input, .person-panel select, .empty-state input, .search input,
   .tree-picker select, .inline-form input, .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button,

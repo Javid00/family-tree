@@ -7,6 +7,7 @@ import { LoginPage } from './pages/Login';
 import { JoinPage } from './pages/Join';
 import { SearchBox } from './components/SearchBox';
 import { TreeView } from './components/TreeView';
+import { FamilyTreeIllustration } from './components/FamilyTreeIllustration';
 import { PersonPanel } from './components/PersonPanel';
 import { createPerson, subscribePeople, validatePerson } from './lib/db';
 import {
@@ -194,6 +195,14 @@ function TreePage() {
         <div className="access-page">
           {error && <div role="alert" className="error">{error}</div>}
           {message && <div className="notice">{message}</div>}
+          <section className="family-welcome card">
+            <div>
+              <p className="family-eyebrow">A PLACE FOR EVERY GENERATION</p>
+              <h2>Your family story, in one place.</h2>
+              <p>Connect relatives, grow your tree, and keep family memories rooted for generations to come.</p>
+            </div>
+            <FamilyTreeIllustration className="family-welcome-art" />
+          </section>
           <div className="access-grid">
             <section className="card access-card">
               <h2>Your trees</h2>
