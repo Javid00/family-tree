@@ -4,14 +4,14 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
-  const { user, member } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  if (user && member) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/" replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -31,7 +31,7 @@ export function LoginPage() {
         if (data.user) {
           setMessage('Account created. Check your email for a verification link.');
         }
-        navigate('/join');
+        if (data.session) navigate('/');
         return;
       }
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -39,10 +39,7 @@ export function LoginPage() {
         password,
       });
       if (error) throw error;
-      if (!data.user.email_confirmed_at) {
-        setMessage('Sign in successful. Verify your email before activating access.');
-      }
-      navigate('/join');
+      navigate('/');
     } catch {
       setError('Unable to continue. Check your details and try again.');
     }

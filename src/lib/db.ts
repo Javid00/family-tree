@@ -32,33 +32,53 @@ export async function validatePhoto(file: File): Promise<string | null> {
   return null;
 }
 
-export function subscribePeople(callback: (people: Person[]) => void): () => void {
+export function subscribePeople(treeId: string, callback: (people: Person[]) => void, onError?: (message: string) => void): () => void {
   let active = true;
 
   async function load() {
     const { data, error } = await supabase
       .from('people')
-      .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at');
-    if (error || !data) return;
+      .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+      .eq('tree_id', treeId);
+    if (error) {
+      onError?.(error.message);
+      return;
+    }
+    if (!data) return;
     if (!active) return;
-    callback(data.map((row) => ({
-      id: row.id,
-      name: row.name,
-      birthDate: row.birth_date ?? undefined,
-      deathDate: row.death_date ?? undefined,
-      gender: row.gender ?? undefined,
-      photoURL: row.photo_url ?? undefined,
-      notes: row.notes ?? undefined,
-      parentIds: row.parent_ids ?? [],
-      partnerIds: row.partner_ids ?? [],
-      createdBy: row.created_by,
-      createdAt: row.created_at,
-    })));
+    const mapped = await Promise.all(data.map(async (row) => {
+      let photoURL = row.photo_url ?? undefined;
+      if (photoURL && !photoURL.startsWith('http')) {
+        const { data: signed, error: signedError } = await supabase.storage
+          .from('photos')
+          .createSignedUrl(photoURL, 60 * 60);
+        if (signedError) {
+          onError?.(signedError.message);
+          photoURL = undefined;
+        } else {
+          photoURL = signed.signedUrl;
+        }
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        birthDate: row.birth_date ?? undefined,
+        deathDate: row.death_date ?? undefined,
+        gender: row.gender ?? undefined,
+        photoURL,
+        notes: row.notes ?? undefined,
+        parentIds: row.parent_ids ?? [],
+        partnerIds: row.partner_ids ?? [],
+        createdBy: row.created_by,
+        createdAt: row.created_at,
+      };
+    }));
+    if (active) callback(mapped);
   }
 
   void load();
-  const channel = supabase.channel('people-changes')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, () => void load())
+  const channel = supabase.channel(`people-${treeId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'people', filter: `tree_id=eq.${treeId}` }, () => void load())
     .subscribe();
 
   return () => {
@@ -67,7 +87,7 @@ export function subscribePeople(callback: (people: Person[]) => void): () => voi
   };
 }
 
-export async function createPerson(input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds'>): Promise<Person> {
+export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds'>): Promise<Person> {
   const validation = validatePerson({ ...input, parentIds: [], partnerIds: [] });
   if (validation) throw new Error(validation);
   const { data: userData } = await supabase.auth.getUser();
@@ -76,6 +96,7 @@ export async function createPerson(input: Omit<Person, 'id' | 'createdBy' | 'cre
   const { data, error } = await supabase
     .from('people')
     .insert({
+      tree_id: treeId,
       name: input.name.trim(),
       birth_date: input.birthDate || null,
       death_date: input.deathDate || null,
@@ -104,31 +125,32 @@ export async function createPerson(input: Omit<Person, 'id' | 'createdBy' | 'cre
   };
 }
 
-export async function uploadPhoto(personId: string, file: File): Promise<string> {
+export async function uploadPhoto(treeId: string, personId: string, file: File): Promise<string> {
   const error = await validatePhoto(file);
   if (error) throw new Error(error);
-  const path = `${personId}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const path = `${treeId}/${personId}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`;
   const { error: uploadError } = await supabase.storage.from('photos').upload(path, file, {
     contentType: file.type,
     upsert: true,
   });
   if (uploadError) throw new Error(uploadError.message);
-  const { data: signed, error: signedError } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60);
-  if (signedError || !signed) throw new Error(signedError?.message || 'Unable to create photo URL.');
   const { error: updateError } = await supabase
     .from('people')
-    .update({ photo_url: signed.signedUrl })
-    .eq('id', personId);
+    .update({ photo_url: path })
+    .eq('id', personId)
+    .eq('tree_id', treeId);
   if (updateError) throw new Error(updateError.message);
+  const { data: signed, error: signedError } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60);
+  if (signedError || !signed) throw new Error(signedError?.message || 'Unable to create photo URL.');
   return signed.signedUrl;
 }
 
-export async function addLink(input: { kind: 'parent' | 'partner'; a: string; b: string }): Promise<void> {
+export async function addLink(input: { treeId: string; kind: 'parent' | 'partner'; a: string; b: string }): Promise<void> {
   const { error } = await supabase.functions.invoke('add-link', { body: input });
   if (error) throw new Error(error.message);
 }
 
-export async function deletePerson(input: { id: string }): Promise<void> {
+export async function deletePerson(input: { treeId: string; id: string }): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-person', { body: input });
   if (error) throw new Error(error.message);
 }

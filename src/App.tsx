@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -9,17 +9,85 @@ import { SearchBox } from './components/SearchBox';
 import { TreeView } from './components/TreeView';
 import { PersonPanel } from './components/PersonPanel';
 import { createPerson, subscribePeople, validatePerson } from './lib/db';
-import type { Person } from './types';
+import {
+  acceptTreeInvitation, createTreeRequest, inviteTreeMember, listAvailableTrees,
+  listMyCreationRequests, listMyInvitations, listMyJoinRequests, listMyTrees,
+  listPendingCreationRequests, listPendingJoinRequests, requestTreeAccess,
+  reviewCreationRequest, reviewJoinRequest,
+} from './lib/trees';
+import type { Person, TreeAccessRequest, TreeInvitation, TreeSummary } from './types';
 
 function TreePage() {
+  const { user, admin } = useAuth();
   const navigate = useNavigate();
   const [people, setPeople] = useState<Person[]>([]);
+  const [trees, setTrees] = useState<TreeSummary[]>([]);
+  const [availableTrees, setAvailableTrees] = useState<Array<{ id: string; name: string }>>([]);
+  const [invitations, setInvitations] = useState<TreeInvitation[]>([]);
+  const [myCreationRequests, setMyCreationRequests] = useState<TreeAccessRequest[]>([]);
+  const [pendingCreationRequests, setPendingCreationRequests] = useState<TreeAccessRequest[]>([]);
+  const [myJoinRequests, setMyJoinRequests] = useState<TreeAccessRequest[]>([]);
+  const [pendingJoinRequests, setPendingJoinRequests] = useState<TreeAccessRequest[]>([]);
+  const [selectedTreeId, setSelectedTreeId] = useState('');
+  const [tab, setTab] = useState<'tree' | 'access'>('access');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [centerRequest, setCenterRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [firstName, setFirstName] = useState('');
+  const [treeName, setTreeName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [peopleError, setPeopleError] = useState('');
 
-  useEffect(() => subscribePeople(setPeople), []);
+  const selectedTree = trees.find((tree) => tree.id === selectedTreeId) ?? null;
+
+  const refreshAccess = useCallback(async () => {
+    if (!user) return;
+    setError('');
+    try {
+      const [
+        nextTrees, nextAvailable, nextInvitations, nextCreationRequests,
+        nextJoinRequests, nextPendingCreation,
+      ] = await Promise.all([
+        listMyTrees(admin),
+        listAvailableTrees(),
+        listMyInvitations(),
+        listMyCreationRequests(),
+        listMyJoinRequests(),
+        admin ? listPendingCreationRequests() : Promise.resolve([]),
+      ]);
+      setTrees(nextTrees);
+      setAvailableTrees(nextAvailable);
+      setInvitations(nextInvitations);
+      setMyCreationRequests(nextCreationRequests);
+      setMyJoinRequests(nextJoinRequests);
+      setPendingCreationRequests(nextPendingCreation);
+      setSelectedTreeId((current) => nextTrees.some((tree) => tree.id === current) ? current : (nextTrees[0]?.id ?? ''));
+      if (selectedTreeId && nextTrees.some((tree) =>
+        tree.id === selectedTreeId && (admin || tree.role === 'owner' || tree.role === 'admin'),
+      )) {
+        setPendingJoinRequests(await listPendingJoinRequests(selectedTreeId));
+      } else {
+        setPendingJoinRequests([]);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to load tree access.');
+    }
+  }, [admin, selectedTreeId, user]);
+
+  useEffect(() => {
+    void refreshAccess();
+  }, [refreshAccess]);
+
+  useEffect(() => {
+    setPeople([]);
+    if (!selectedTreeId) {
+      return;
+    }
+    setPeopleError('');
+    return subscribePeople(selectedTreeId, setPeople, setPeopleError);
+  }, [selectedTreeId]);
 
   const selected = selectedId ? people.find((person) => person.id === selectedId) ?? null : null;
 
@@ -36,12 +104,56 @@ function TreePage() {
       setError(validation);
       return;
     }
+    if (!selectedTreeId) return;
     try {
-      const person = await createPerson({ name: firstName.trim() });
+      const person = await createPerson(selectedTreeId, { name: firstName.trim() });
       setFirstName('');
       setSelectedId(person.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to add person.');
+    }
+  }
+
+  async function runAction(action: () => Promise<void>, successMessage: string) {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await action();
+      await refreshAccess();
+      setMessage(successMessage);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The request could not be completed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitTreeRequest(event: FormEvent) {
+    event.preventDefault();
+    await runAction(async () => {
+      await createTreeRequest(treeName);
+      setTreeName('');
+    }, 'Tree creation request sent for platform-admin approval.');
+  }
+
+  async function submitInvite(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedTreeId) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const emailSent = await inviteTreeMember(selectedTreeId, inviteEmail);
+      setInviteEmail('');
+      await refreshAccess();
+      setMessage(emailSent
+        ? 'Invitation saved and email sent.'
+        : 'Invitation saved. The user can sign in or create an account with that email, then accept it from Access.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to create invitation.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -54,26 +166,181 @@ function TreePage() {
     <main className="app-shell">
       <header className="topbar">
         <h1>Family Tree</h1>
-        <SearchBox people={people} onPick={pick} />
+        <div className="tree-picker">
+          <label htmlFor="active-tree">Current tree</label>
+          <select
+            id="active-tree"
+            value={selectedTreeId}
+            onChange={(event) => {
+              setSelectedTreeId(event.target.value);
+              setSelectedId(null);
+            }}
+          >
+            <option value="">No tree selected</option>
+            {trees.map((tree) => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
+          </select>
+        </div>
+        {tab === 'tree' && selectedTreeId
+          ? <SearchBox people={people} onPick={pick} />
+          : <span className="signed-in-as">{user?.email}</span>}
         <button type="button" onClick={signOutNow}>Sign out</button>
       </header>
-      <div className="workspace">
-        {people.length === 0 ? (
-          <section className="empty-state card">
-            <h2>Add the first person</h2>
-            <form onSubmit={addFirst}>
-              <label>Name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required /></label>
-              {error && <div role="alert" className="error">{error}</div>}
-              <button className="primary" type="submit">Add person</button>
-            </form>
-          </section>
-        ) : (
-          <>
-            <TreeView people={people} selectedId={selectedId} onSelect={setSelectedId} centerRequest={centerRequest} />
-            {selected && <PersonPanel person={selected} people={people} onClose={() => setSelectedId(null)} />}
-          </>
-        )}
-      </div>
+      <nav className="app-tabs" aria-label="Family tree sections">
+        <button type="button" className={tab === 'tree' ? 'active' : ''} onClick={() => setTab('tree')} disabled={!selectedTreeId}>Tree</button>
+        <button type="button" className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Access & trees</button>
+      </nav>
+
+      {tab === 'access' ? (
+        <div className="access-page">
+          {error && <div role="alert" className="error">{error}</div>}
+          {message && <div className="notice">{message}</div>}
+          <div className="access-grid">
+            <section className="card access-card">
+              <h2>Your trees</h2>
+              {trees.length ? (
+                <ul className="access-list">
+                  {trees.map((tree) => (
+                    <li key={tree.id}>
+                      <span><strong>{tree.name}</strong><small>{tree.role}</small></span>
+                      <button type="button" onClick={() => { setSelectedTreeId(tree.id); setTab('tree'); }}>Open tree</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>You don’t have access to a tree yet.</p>}
+              <form className="inline-form" onSubmit={submitTreeRequest}>
+                <label htmlFor="new-tree-name">Request your own tree</label>
+                <p>A platform admin must approve new family trees.</p>
+                <input id="new-tree-name" value={treeName} onChange={(event) => setTreeName(event.target.value)} maxLength={100} required placeholder="Tree name" />
+                <button className="primary" type="submit" disabled={busy}>Request tree</button>
+              </form>
+              {!!myCreationRequests.length && (
+                <div className="request-status">
+                  <strong>Your tree requests</strong>
+                  {myCreationRequests.map((request) => <p key={request.id}>{request.name} — {request.status}</p>)}
+                </div>
+              )}
+            </section>
+
+            <section className="card access-card">
+              <h2>Join a family tree</h2>
+              {invitations.length ? (
+                <div className="request-status">
+                  <strong>Invitations</strong>
+                  {invitations.map((invite) => (
+                    <div className="access-action-row" key={invite.id}>
+                      <span>{invite.tree_name} ({invite.role})</span>
+                      <button type="button" disabled={busy} onClick={() => void runAction(
+                        () => acceptTreeInvitation(invite.id), `Joined ${invite.tree_name}.`,
+                      )}>Accept</button>
+                    </div>
+                  ))}
+                </div>
+              ) : <p>No pending invitations.</p>}
+              {availableTrees.length ? (
+                <ul className="access-list">
+                  {availableTrees.map((tree) => {
+                    const request = myJoinRequests.find((item) => item.tree_id === tree.id);
+                    return (
+                      <li key={tree.id}>
+                        <span><strong>{tree.name}</strong>{request && <small>Request {request.status.toLowerCase()}</small>}</span>
+                        <button
+                          type="button"
+                          disabled={busy || request?.status === 'pending'}
+                          onClick={() => void runAction(() => requestTreeAccess(tree.id), `Access request sent to ${tree.name} admins.`)}
+                        >{request?.status === 'pending' ? 'Pending' : 'Request access'}</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p>No other trees are currently available to request.</p>}
+              {!!myJoinRequests.length && (
+                <div className="request-status">
+                  <strong>Your access requests</strong>
+                  {myJoinRequests.map((request) => <p key={request.id}>{request.name} — {request.status}</p>)}
+                </div>
+              )}
+            </section>
+
+            {selectedTree && (admin || selectedTree.role === 'owner' || selectedTree.role === 'admin') && (
+              <section className="card access-card">
+                <h2>Manage {selectedTree.name}</h2>
+                <form className="inline-form" onSubmit={submitInvite}>
+                  <label htmlFor="invite-email">Invite by email</label>
+                  <p>New users receive an email invitation. Existing users can accept it under Access & trees.</p>
+                  <input id="invite-email" type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} required placeholder="family@example.com" />
+                  <button className="primary" type="submit" disabled={busy}>Send invitation</button>
+                </form>
+                <div className="request-status">
+                  <strong>Pending access requests</strong>
+                  {pendingJoinRequests.length ? pendingJoinRequests.map((request) => (
+                    <div className="access-action-row" key={request.id}>
+                      <span>{request.name ?? request.user_id}</span>
+                      <span className="button-pair">
+                        <button type="button" disabled={busy} onClick={() => void runAction(
+                          () => reviewJoinRequest(request.id, true), 'Access request approved.',
+                        )}>Approve</button>
+                        <button type="button" disabled={busy} onClick={() => void runAction(
+                          () => reviewJoinRequest(request.id, false), 'Access request declined.',
+                        )}>Decline</button>
+                      </span>
+                    </div>
+                  )) : <p>No pending requests.</p>}
+                </div>
+              </section>
+            )}
+
+            {admin && (
+              <section className="card access-card">
+                <h2>Platform approvals</h2>
+                {pendingCreationRequests.length ? pendingCreationRequests.map((request) => (
+                  <div className="access-action-row" key={request.id}>
+                    <span>{request.name}</span>
+                    <span className="button-pair">
+                      <button type="button" disabled={busy} onClick={() => void runAction(
+                        () => reviewCreationRequest(request.id, true), `${request.name?.split(' — ')[0]} approved.`,
+                      )}>Approve</button>
+                      <button type="button" disabled={busy} onClick={() => void runAction(
+                        () => reviewCreationRequest(request.id, false), 'Tree request declined.',
+                      )}>Decline</button>
+                    </span>
+                  </div>
+                )) : <p>No pending tree requests.</p>}
+              </section>
+            )}
+          </div>
+        </div>
+      ) : !selectedTreeId ? (
+        <section className="empty-state card">
+          <h2>No tree selected</h2>
+          <p>Request a tree, accept an invitation, or request access from the Access & trees tab.</p>
+          <button type="button" className="primary" onClick={() => setTab('access')}>Open Access & trees</button>
+        </section>
+      ) : (
+        <div className="workspace">
+          {peopleError && <div role="alert" className="error">{peopleError}</div>}
+          {people.length === 0 ? (
+            <section className="empty-state card">
+              <h2>Add the first person to {selectedTree?.name}</h2>
+              <form onSubmit={addFirst}>
+                <label>Name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required /></label>
+                {error && <div role="alert" className="error">{error}</div>}
+                <button className="primary" type="submit">Add person</button>
+              </form>
+            </section>
+          ) : (
+            <>
+              <TreeView people={people} selectedId={selectedId} onSelect={setSelectedId} centerRequest={centerRequest} />
+              {selected && <PersonPanel
+                person={selected}
+                people={people}
+                treeId={selectedTreeId}
+                canManageTree={selectedTree?.role === 'owner' || selectedTree?.role === 'admin'}
+                onClose={() => setSelectedId(null)}
+              />}
+            </>
+          )}
+        </div>
+      )}
     </main>
   );
 }

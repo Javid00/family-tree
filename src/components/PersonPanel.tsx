@@ -4,12 +4,13 @@ import { getRelatives, validateParentLink } from '../lib/relationships';
 import { validatePerson, createPerson, uploadPhoto, addLink, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 
-type Props = { person: Person; people: Person[]; onClose: () => void };
+type Props = { person: Person; people: Person[]; treeId: string; canManageTree: boolean; onClose: () => void };
 
 type RelKey = 'parents' | 'children' | 'siblings' | 'partners' | 'grandparents' | 'grandchildren' | 'auntsUncles' | 'niecesNephews' | 'cousins' | 'inLaws';
 
-export function PersonPanel({ person, people, onClose }: Props) {
+export function PersonPanel({ person, people, treeId, canManageTree, onClose }: Props) {
   const { user, admin } = useAuth();
+  const canManagePerson = person.createdBy === user?.id || admin || canManageTree;
   const map = Object.fromEntries(people.map((item) => [item.id, item]));
   const relatives = getRelatives(map, person.id);
   const [error, setError] = useState('');
@@ -29,7 +30,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
     if (!file) return;
     setError('');
     try {
-      await uploadPhoto(person.id, file);
+      await uploadPhoto(treeId, person.id, file);
       setMessage('Photo updated.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to upload photo.');
@@ -46,7 +47,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
       if (newPerson) {
         const validation = validatePerson({ name, birthDate, deathDate, parentIds: [], partnerIds: [] });
         if (validation) throw new Error(validation);
-        created = await createPerson({
+        created = await createPerson(treeId, {
           name: name.trim(),
           birthDate: birthDate || undefined,
           deathDate: deathDate || undefined,
@@ -60,11 +61,11 @@ export function PersonPanel({ person, people, onClose }: Props) {
       if (kind === 'parent') {
         const issue = validateParentLink(nextMap, otherId, person.id);
         if (issue) throw new Error(issue);
-        await addLink({ kind: 'parent', a: otherId, b: person.id });
+        await addLink({ treeId, kind: 'parent', a: otherId, b: person.id });
       } else if (kind === 'child') {
         const issue = validateParentLink(nextMap, person.id, otherId);
         if (issue) throw new Error(issue);
-        await addLink({ kind: 'parent', a: person.id, b: otherId });
+        await addLink({ treeId, kind: 'parent', a: person.id, b: otherId });
       } else {
         if (person.partnerIds.includes(otherId) || nextMap[otherId]?.partnerIds.includes(person.id)) {
           throw new Error('This partner link already exists.');
@@ -75,7 +76,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
         if (person.partnerIds.length >= 10 || (nextMap[otherId]?.partnerIds.length ?? 0) >= 10) {
           throw new Error('A person can have at most ten partners.');
         }
-        await addLink({ kind: 'partner', a: person.id, b: otherId });
+        await addLink({ treeId, kind: 'partner', a: person.id, b: otherId });
       }
       setMessage('Relationship added.');
       setName('');
@@ -85,7 +86,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
     } catch (caught) {
       if (created) {
         try {
-          await deletePerson({ id: created.id });
+          await deletePerson({ treeId, id: created.id });
         } catch {
           // The original link error is more useful to the user.
         }
@@ -98,7 +99,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
     if (!window.confirm(`Delete ${person.name}?`)) return;
     setError('');
     try {
-      await deletePerson({ id: person.id });
+      await deletePerson({ treeId, id: person.id });
       onClose();
     } catch {
       setError('Unable to delete person.');
@@ -130,7 +131,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
         {person.gender && <><dt>Gender</dt><dd>{person.gender}</dd></>}
       </dl>
       {person.notes && <p className="notes">{person.notes}</p>}
-      {(person.createdBy === user?.id || admin) && (
+      {canManagePerson && (
         <label className="upload-label">Upload photo
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
         </label>
@@ -173,7 +174,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
         {message && <div className="notice">{message}</div>}
         <button className="primary" type="submit">Add relationship</button>
       </form>
-      {(person.createdBy === user?.id || admin) && (
+      {canManagePerson && (
         <button type="button" className="danger" onClick={handleDelete}>Delete person</button>
       )}
     </aside>

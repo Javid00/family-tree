@@ -10,7 +10,6 @@
     "supabase:start": "npx supabase start",
     "supabase:deploy": "npx supabase functions deploy",
     "supabase:db:push": "npx supabase db push",
-    "seed:emulators": "node scripts/seed-emulators.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

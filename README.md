@@ -1,81 +1,67 @@
 # Family Tree
 
-An invite-only family tree built with React, Supabase, React Flow, and dagre.
+An invite-only family tree app with React, Supabase Auth, Postgres, Storage, and Edge Functions. A single Supabase project contains multiple logically isolated trees; row-level security ensures users only access trees where they have membership.
 
-## Supabase setup
+## Supabase project setup
 
-1. Open the Supabase project at `https://supabase.com/dashboard/project/fmfbkjfuovxtamthtajf`.
-2. In **Authentication → Providers → Email**, enable email/password sign-in.
-3. Enable email confirmation and set **Confirm email** to on.
-4. Use the public project URL and publishable key in `.env.local`:
+1. In Supabase, enable **Authentication → Providers → Email** and email confirmation.
+2. Set **Authentication → URL Configuration → Site URL** to the deployed app URL. Add that URL and `http://localhost:5173` to allowed redirect URLs.
+3. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for local work. For Pages builds, set those as GitHub Actions repository secrets. Never use a Supabase service-role/secret key in frontend code or GitHub Actions.
 
-```text
-VITE_SUPABASE_URL=https://fmfbkjfuovxtamthtajf.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=<your-public-publishable-key>
+## Apply database schema
+
+Install the Supabase CLI and authenticate, then link the project and apply migrations to the hosted database:
+
+```powershell
+npx --yes supabase@latest login
+npx --yes supabase@latest link --project-ref fmfbkjfuovxtamthtajf
+npx --yes supabase@latest db push --remote --yes
 ```
 
-Never place the Supabase service-role/secret key in `.env.local`, the frontend, or GitHub Actions secrets.
+The multi-tree migration intentionally does **not** assign existing `people` rows to a tree. Those rows remain in the database with a null `tree_id` and are inaccessible through the new tree interface. New records are always created within a selected tree.
 
-## Database and Storage
+## Platform administrator bootstrap
 
-Install the Supabase CLI and log in, then link and push the migration:
-
-```bash
-npm install
-npx supabase login
-npx supabase link --project-ref fmfbkjfuovxtamthtajf
-npm run supabase:db:push
-```
-
-The migration creates the `people` and `invites` tables, row-level security policies, relationship RPCs, and the private `photos` Storage bucket.
-
-Create the first admin invite in **Table Editor → invites**:
-
-```text
-email: admin@example.com
-admin: true
-used_by: null
-used_at: null
-```
+Platform admins approve new-tree requests. To designate the first platform admin, add a row in **Table Editor → invites** with the admin’s lowercase email and `admin = true`. Sign in as that verified user and open the app’s `/#/join` route to activate the admin invite. The invite is single-use.
 
 ## Deploy Edge Functions
 
-Deploy all three functions:
+Deploy the functions to the linked hosted project:
 
-```bash
-npx supabase functions deploy claim-membership
-npx supabase functions deploy add-link
-npx supabase functions deploy delete-person
+```powershell
+npx --yes supabase@latest functions deploy claim-membership --remote=fmfbkjfuovxtamthtajf --yes
+npx --yes supabase@latest functions deploy add-link --remote=fmfbkjfuovxtamthtajf --yes
+npx --yes supabase@latest functions deploy delete-person --remote=fmfbkjfuovxtamthtajf --yes
+npx --yes supabase@latest functions deploy invite-tree-member --remote=fmfbkjfuovxtamthtajf --yes
 ```
 
-Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions. Do not add them manually as secret values to source files.
+Edge Functions use Supabase’s injected service-role environment variable only server-side. Configure email delivery in **Authentication → SMTP Settings** for invitation and confirmation emails. Existing users can accept a tree invitation inside the app; admins should share the app URL with them.
 
-## Run locally
+## User and tree workflow
 
-```bash
+- Users sign up with email/password and confirm their email.
+- From **Access & trees**, a user can request a new tree; only a platform admin can approve it. Approval creates the tree and makes the requester its owner.
+- Tree owners/admins can invite users by email and approve/decline join requests. Invitees sign in with the invited email and accept the invitation; other users can discover tree names and request access.
+- Membership is scoped to one tree. People, parent/partner links, and photos are isolated by `tree_id` and row-level/storage policies.
+
+## Run and verify locally
+
+```powershell
 npm install
 npm test
 npm run build
 npm run dev
 ```
 
-Create an account, verify the email through Supabase, and use **Activate access** on `/join`.
-
 ## GitHub Pages
 
-GitHub Pages is included with GitHub Free. Add these repository secrets:
-
-```text
-VITE_SUPABASE_URL
-VITE_SUPABASE_PUBLISHABLE_KEY
-```
-
-Enable Pages in repository settings with **GitHub Actions** as the source. The included workflow deploys `dist` on pushes to `main`. For public access, the repository or Pages configuration must permit public viewing.
+The GitHub Actions workflow builds and publishes `dist`. The repository must be public on plans that do not support Pages for private repositories. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as repository Actions secrets and set Pages source to **GitHub Actions**.
 
 ## Known limitations
 
-- Supabase Storage signed photo URLs expire unless they are refreshed.
-- The app does not implement per-user rate limits.
-- Invites are manual and single-use.
-- There is no general profile-edit UI.
-- Dagre does not align partners on a guaranteed shared row.
+- Invitations for new accounts rely on Supabase Auth email delivery; existing users see invitations in-app and may need the app URL shared with them.
+- Photos use expiring signed URLs; clients refresh them when loading the tree.
+- There are no per-user rate limits.
+- No general profile-edit form or tree deletion workflow is provided.
+- Tree access requests and platform tree approvals are reviewed manually.
+- Dagre does not guarantee that partners share a row.
