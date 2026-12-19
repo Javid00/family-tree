@@ -1,0 +1,12 @@
+project_id = "family-tree"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+
+[auth]
+enable_signup = true
+enable_confirmations = true

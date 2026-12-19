@@ -1,20 +1,16 @@
-import {
-  addDoc, collection, onSnapshot, serverTimestamp, updateDoc, doc,
-  type DocumentData, type SnapshotOptions,
-} from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { httpsCallable } from 'firebase/functions';
-import { db, storage, functions, auth } from './firebase';
+import { supabase } from './supabase';
 import type { Person } from '../types';
 
-export type PhotoValidation = string | null;
-
 export function validatePerson(person: Partial<Person>): string | null {
-  if (!person.name || person.name.trim().length < 1 || person.name.trim().length > 100) return 'Name must be 1–100 characters.';
+  if (!person.name || person.name.trim().length < 1 || person.name.trim().length > 100) {
+    return 'Name must be 1–100 characters.';
+  }
   const isoDate = /^\d{4}-\d{2}-\d{2}$/;
   if (person.birthDate && !isoDate.test(person.birthDate)) return 'Birth date must use YYYY-MM-DD.';
   if (person.deathDate && !isoDate.test(person.deathDate)) return 'Death date must use YYYY-MM-DD.';
-  if (person.birthDate && person.deathDate && person.deathDate < person.birthDate) return 'Death date cannot be before birth date.';
+  if (person.birthDate && person.deathDate && person.deathDate < person.birthDate) {
+    return 'Death date cannot be before birth date.';
+  }
   if (person.gender && !['female', 'male', 'other'].includes(person.gender)) return 'Invalid gender.';
   if (person.notes && person.notes.length > 1000) return 'Notes must be at most 1000 characters.';
   if ((person.parentIds?.length ?? 0) > 2) return 'A person can have at most two parents.';
@@ -22,8 +18,10 @@ export function validatePerson(person: Partial<Person>): string | null {
   return null;
 }
 
-export async function validatePhoto(file: File): Promise<PhotoValidation> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'Only JPEG, PNG, or WebP photos are allowed.';
+export async function validatePhoto(file: File): Promise<string | null> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    return 'Only JPEG, PNG, or WebP photos are allowed.';
+  }
   if (file.size >= 2 * 1024 * 1024) return 'Photo must be smaller than 2 MB.';
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const jpeg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
@@ -35,53 +33,108 @@ export async function validatePhoto(file: File): Promise<PhotoValidation> {
 }
 
 export function subscribePeople(callback: (people: Person[]) => void): () => void {
-  return onSnapshot(collection(db, 'people'), (snapshot) => {
-    const people = snapshot.docs.map((snapshotDoc) => {
-      const data = snapshotDoc.data() as Omit<Person, 'id'>;
-      return { ...data, id: snapshotDoc.id };
-    });
-    callback(people);
-  });
+  let active = true;
+
+  async function load() {
+    const { data, error } = await supabase
+      .from('people')
+      .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at');
+    if (error || !data) return;
+    if (!active) return;
+    callback(data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      birthDate: row.birth_date ?? undefined,
+      deathDate: row.death_date ?? undefined,
+      gender: row.gender ?? undefined,
+      photoURL: row.photo_url ?? undefined,
+      notes: row.notes ?? undefined,
+      parentIds: row.parent_ids ?? [],
+      partnerIds: row.partner_ids ?? [],
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+    })));
+  }
+
+  void load();
+  const channel = supabase.channel('people-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, () => void load())
+    .subscribe();
+
+  return () => {
+    active = false;
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function createPerson(input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds'>): Promise<Person> {
   const validation = validatePerson({ ...input, parentIds: [], partnerIds: [] });
   if (validation) throw new Error(validation);
-  if (!auth.currentUser) throw new Error('Sign in is required.');
-  const refDoc = await addDoc(collection(db, 'people'), {
-    ...input,
-    parentIds: [],
-    partnerIds: [],
-    createdBy: auth.currentUser.uid,
-    createdAt: serverTimestamp(),
-  });
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error('Sign in is required.');
+
+  const { data, error } = await supabase
+    .from('people')
+    .insert({
+      name: input.name.trim(),
+      birth_date: input.birthDate || null,
+      death_date: input.deathDate || null,
+      gender: input.gender || null,
+      photo_url: input.photoURL || null,
+      notes: input.notes || null,
+      parent_ids: [],
+      partner_ids: [],
+      created_by: userData.user.id,
+    })
+    .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+    .single();
+  if (error || !data) throw new Error(error?.message || 'Unable to create person.');
   return {
-    ...input,
-    id: refDoc.id,
+    id: data.id,
+    name: data.name,
+    birthDate: data.birth_date ?? undefined,
+    deathDate: data.death_date ?? undefined,
+    gender: data.gender ?? undefined,
+    photoURL: data.photo_url ?? undefined,
+    notes: data.notes ?? undefined,
     parentIds: [],
     partnerIds: [],
-    createdBy: auth.currentUser.uid,
+    createdBy: data.created_by,
+    createdAt: data.created_at,
   };
 }
 
 export async function uploadPhoto(personId: string, file: File): Promise<string> {
   const error = await validatePhoto(file);
   if (error) throw new Error(error);
-  const photoRef = ref(storage, `photos/${personId}`);
-  await uploadBytes(photoRef, file, { contentType: file.type });
-  const photoURL = await getDownloadURL(photoRef);
-  await updateDoc(doc(db, 'people', personId), { photoURL });
-  return photoURL;
+  const path = `${personId}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const { error: uploadError } = await supabase.storage.from('photos').upload(path, file, {
+    contentType: file.type,
+    upsert: true,
+  });
+  if (uploadError) throw new Error(uploadError.message);
+  const { data: signed, error: signedError } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60);
+  if (signedError || !signed) throw new Error(signedError?.message || 'Unable to create photo URL.');
+  const { error: updateError } = await supabase
+    .from('people')
+    .update({ photo_url: signed.signedUrl })
+    .eq('id', personId);
+  if (updateError) throw new Error(updateError.message);
+  return signed.signedUrl;
 }
 
 export async function addLink(input: { kind: 'parent' | 'partner'; a: string; b: string }): Promise<void> {
-  await httpsCallable(functions, 'addLink')(input);
+  const { error } = await supabase.functions.invoke('add-link', { body: input });
+  if (error) throw new Error(error.message);
 }
 
 export async function deletePerson(input: { id: string }): Promise<void> {
-  await httpsCallable(functions, 'deletePerson')(input);
+  const { error } = await supabase.functions.invoke('delete-person', { body: input });
+  if (error) throw new Error(error.message);
 }
 
 export async function claimMembership(): Promise<void> {
-  await httpsCallable(functions, 'claimMembership')({});
+  const { error } = await supabase.functions.invoke('claim-membership', { body: {} });
+  if (error) throw new Error(error.message);
+  await supabase.auth.refreshSession();
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { onAuthStateChanged, reload, type User } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 
 type AuthValue = {
   user: User | null;
@@ -19,26 +19,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState(false);
 
   async function readClaims(currentUser: User) {
-    const result = await currentUser.getIdTokenResult();
-    setMember(result.claims.member === true);
-    setAdmin(result.claims.admin === true);
+    setMember(currentUser.app_metadata?.member === true);
+    setAdmin(currentUser.app_metadata?.admin === true);
   }
 
-  useEffect(() => onAuthStateChanged(auth, async (currentUser) => {
-    setUser(currentUser);
-    if (currentUser) await readClaims(currentUser);
-    else {
+  useEffect(() => {
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const currentUser = data.session?.user ?? null;
+      setUser(currentUser);
+      if (currentUser) await readClaims(currentUser);
+      else {
+        setMember(false);
+        setAdmin(false);
+      }
+      setLoading(false);
+    });
+    const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      if (currentUser) await readClaims(currentUser);
+      else {
+        setMember(false);
+        setAdmin(false);
+      }
+      setLoading(false);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  async function refresh() {
+    await supabase.auth.refreshSession();
+    const { data } = await supabase.auth.getUser();
+    const currentUser = data.user;
+    if (currentUser) {
+      setUser(currentUser);
+      await readClaims(currentUser);
+    } else {
+      setUser(null);
       setMember(false);
       setAdmin(false);
     }
-    setLoading(false);
-  }), []);
-
-  async function refresh() {
-    if (!auth.currentUser) return;
-    await reload(auth.currentUser);
-    await auth.currentUser.getIdToken(true);
-    await readClaims(auth.currentUser);
   }
 
   return <AuthContext.Provider value={{ user, loading, member, admin, refresh }}>{children}</AuthContext.Provider>;

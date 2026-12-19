@@ -130,7 +130,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
         {person.gender && <><dt>Gender</dt><dd>{person.gender}</dd></>}
       </dl>
       {person.notes && <p className="notes">{person.notes}</p>}
-      {(person.createdBy === user?.uid || admin) && (
+      {(person.createdBy === user?.id || admin) && (
         <label className="upload-label">Upload photo
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
         </label>
@@ -173,7 +173,7 @@ export function PersonPanel({ person, people, onClose }: Props) {
         {message && <div className="notice">{message}</div>}
         <button className="primary" type="submit">Add relationship</button>
       </form>
-      {(person.createdBy === user?.uid || admin) && (
+      {(person.createdBy === user?.id || admin) && (
         <button type="button" className="danger" onClick={handleDelete}>Delete person</button>
       )}
     </aside>

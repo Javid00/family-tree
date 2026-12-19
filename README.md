@@ -1,76 +1,81 @@
 # Family Tree
 
-An invite-only family tree built with React, Firebase, React Flow, and dagre.
+An invite-only family tree built with React, Supabase, React Flow, and dagre.
 
-## Firebase setup
+## Supabase setup
 
-1. Create a Firebase project and register a Web app.
-2. Enable Authentication → Sign-in method → Email/Password.
-3. Enable **Email enumeration protection** and configure password policy recommendations (the app itself requires at least 12 characters when signing up).
-4. Create a Firestore database and a default Cloud Storage bucket.
-5. Upgrade the project to the **Blaze** plan. Create a budget and a budget alert in Google Cloud Console before deployment.
-6. Copy `.env.example` to `.env` and fill in the Firebase Web app values.
-7. Replace `YOUR_BUCKET` in `firestore.rules` with the bucket name shown in Firebase Storage, for example `my-project.appspot.com`.
-
-In Firebase App Check, register this app with reCAPTCHA v3, add the site key to `VITE_RECAPTCHA_SITE_KEY`, and enable App Check enforcement for Authentication, Firestore, Storage, and Functions. Local development uses the App Check debug token automatically.
-
-## Create the first admin invite
-
-In Firestore Console, add a document under `invites` with its document ID set to the lowercase email address, for example `admin@example.com`, and fields:
+1. Open the Supabase project at `https://supabase.com/dashboard/project/fmfbkjfuovxtamthtajf`.
+2. In **Authentication → Providers → Email**, enable email/password sign-in.
+3. Enable email confirmation and set **Confirm email** to on.
+4. Use the public project URL and publishable key in `.env.local`:
 
 ```text
-admin: true
-usedBy: (none)
-usedAt: (none)
+VITE_SUPABASE_URL=https://fmfbkjfuovxtamthtajf.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<your-public-publishable-key>
 ```
 
-Create the account through the app, verify the email, then use **Activate access** on `/join`. Additional family invite documents can be created with `admin: false` or omit `admin`.
+Never place the Supabase service-role/secret key in `.env.local`, the frontend, or GitHub Actions secrets.
 
-## Install and run
+## Database and Storage
+
+Install the Supabase CLI and log in, then link and push the migration:
+
+```bash
+npm install
+npx supabase login
+npx supabase link --project-ref fmfbkjfuovxtamthtajf
+npm run supabase:db:push
+```
+
+The migration creates the `people` and `invites` tables, row-level security policies, relationship RPCs, and the private `photos` Storage bucket.
+
+Create the first admin invite in **Table Editor → invites**:
+
+```text
+email: admin@example.com
+admin: true
+used_by: null
+used_at: null
+```
+
+## Deploy Edge Functions
+
+Deploy all three functions:
+
+```bash
+npx supabase functions deploy claim-membership
+npx supabase functions deploy add-link
+npx supabase functions deploy delete-person
+```
+
+Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions. Do not add them manually as secret values to source files.
+
+## Run locally
 
 ```bash
 npm install
 npm test
 npm run build
-npm --prefix functions install
-npm --prefix functions run build
 npm run dev
 ```
 
-## Local emulator testing
+Create an account, verify the email through Supabase, and use **Activate access** on `/join`.
 
-The repository includes a demo emulator configuration, so no real Firebase credentials are required for local testing:
+## GitHub Pages
 
-```bash
-npm run emulators
-npm run seed:emulators
-npm run dev
+GitHub Pages is included with GitHub Free. Add these repository secrets:
+
+```text
+VITE_SUPABASE_URL
+VITE_SUPABASE_PUBLISHABLE_KEY
 ```
 
-Open `http://127.0.0.1:5173` and `http://127.0.0.1:4000` for the app and Emulator UI.
-
-Create an account using `admin@example.com` and a password of at least 12 characters. Verify the account in the Emulator UI → Authentication, then use **Activate access** on `/join`. The seeded invite grants admin access.
-
-## Deploy
-
-```bash
-firebase use <project-id>
-firebase deploy --only functions
-firebase deploy --only firestore:rules,storage
-npm run build
-firebase deploy --only hosting
-```
-
-The Cloud Functions source uses TypeScript and Node 20.
-
-## GitHub Pages (optional)
-
-Add the six `VITE_*` values as GitHub Actions repository secrets. Enable Pages with the **GitHub Actions** source. The included workflow builds with the repository secrets and deploys `dist` on pushes to `main`.
+Enable Pages in repository settings with **GitHub Actions** as the source. The included workflow deploys `dist` on pushes to `main`. For public access, the repository or Pages configuration must permit public viewing.
 
 ## Known limitations
 
-- Photo URLs are bearer-like URLs; Storage security rules control access, but anyone who obtains a URL may still be able to request the object.
-- Cloud Functions do not implement per-user rate limits.
+- Supabase Storage signed photo URLs expire unless they are refreshed.
+- The app does not implement per-user rate limits.
 - Invites are manual and single-use.
-- There is no general profile-edit UI beyond creating people and uploading/deleting records.
+- There is no general profile-edit UI.
 - Dagre does not align partners on a guaranteed shared row.

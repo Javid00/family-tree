@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { sendEmailVerification, signOut } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { claimMembership } from '../lib/db';
 
@@ -16,7 +15,7 @@ export function JoinPage() {
   async function resend() {
     setError('');
     try {
-      await sendEmailVerification(user!);
+      await supabase.auth.resend({ type: 'signup', email: user!.email! });
       setMessage('Verification email sent.');
     } catch {
       setError('Unable to resend verification email.');
@@ -28,7 +27,8 @@ export function JoinPage() {
     setMessage('');
     try {
       await refresh();
-      if (!auth.currentUser?.emailVerified) {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user?.email_confirmed_at) {
         setError('Verify your email first.');
         return;
       }
@@ -45,12 +45,12 @@ export function JoinPage() {
       <section className="card auth-card">
         <h1>Activate access</h1>
         <p>Signed in as {user.email}</p>
-        <p>Email verification: <strong>{user.emailVerified ? 'verified' : 'not verified'}</strong></p>
+        <p>Email verification: <strong>{user.email_confirmed_at ? 'verified' : 'not verified'}</strong></p>
         {error && <div role="alert" className="error">{error}</div>}
         {message && <div className="notice">{message}</div>}
         <button type="button" onClick={resend}>Resend verification</button>
         <button type="button" className="primary" onClick={activate}>Activate access</button>
-        <button type="button" onClick={() => signOut(auth)}>Sign out</button>
+        <button type="button" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </section>
     </main>
   );

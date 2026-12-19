@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
@@ -23,13 +22,24 @@ export function LoginPage() {
         setError('Password must be at least 12 characters.');
         return;
       }
-      const credential = mode === 'signup'
-        ? await createUserWithEmailAndPassword(auth, email.trim(), password)
-        : await signInWithEmailAndPassword(auth, email.trim(), password);
       if (mode === 'signup') {
-        await sendEmailVerification(credential.user);
-        setMessage('Account created. Check your email for a verification link.');
-      } else if (!credential.user.emailVerified) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
+        if (data.user) {
+          setMessage('Account created. Check your email for a verification link.');
+        }
+        navigate('/join');
+        return;
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) throw error;
+      if (!data.user.email_confirmed_at) {
         setMessage('Sign in successful. Verify your email before activating access.');
       }
       navigate('/join');

@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { signOut } from 'firebase/auth';
-import { auth } from './lib/firebase';
+import { supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Protected } from './components/Protected';
 import { LoginPage } from './pages/Login';
@@ -47,7 +46,7 @@ function TreePage() {
   }
 
   async function signOutNow() {
-    await signOut(auth);
+    await supabase.auth.signOut();
     navigate('/login');
   }
 
