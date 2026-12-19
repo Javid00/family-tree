@@ -1,0 +1,93 @@
+:root {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17233c;
+  background: #eef2f7;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select { font: inherit; }
+button, input, select { min-height: 44px; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #4b79d1; outline-offset: 2px; }
+
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.card { background: white; border: 1px solid #d7deea; border-radius: 14px; box-shadow: 0 12px 32px rgb(23 35 60 / 10%); }
+.auth-card { width: min(420px, 100%); padding: 28px; display: grid; gap: 14px; }
+.auth-card h1 { margin: 0 0 4px; }
+.auth-card label, .person-panel label, .empty-state label { display: grid; gap: 6px; font-weight: 700; }
+.auth-card input, .person-panel input, .person-panel select, .empty-state input { width: 100%; border: 1px solid #9ba8bc; border-radius: 8px; padding: 10px 12px; background: white; color: inherit; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button { border: 1px solid #98a4b7; border-radius: 8px; background: white; padding: 8px 12px; }
+.segmented .active { background: #17233c; color: white; border-color: #17233c; }
+.primary { background: #2457a7 !important; color: white !important; border-color: #2457a7 !important; }
+.danger { color: #991f32; border-color: #991f32 !important; }
+.error { color: #8a1728; background: #fff0f2; border-radius: 8px; padding: 10px; }
+.notice { color: #1d5a3a; background: #edf8f1; border-radius: 8px; padding: 10px; }
+.loading { min-height: 100vh; display: grid; place-items: center; }
+
+.app-shell { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+.topbar { z-index: 10; min-height: 72px; display: grid; grid-template-columns: auto minmax(220px, 420px) auto; align-items: center; gap: 16px; padding: 10px 16px; background: white; border-bottom: 1px solid #d7deea; }
+.topbar h1 { margin: 0; font-size: 1.25rem; }
+.workspace { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+.tree-canvas { min-height: 0; background: #f7f9fc; }
+.person-panel { overflow-y: auto; min-height: 0; padding: 16px; background: white; border-left: 1px solid #d7deea; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; }
+.panel-heading h2 { margin: 0; }
+.icon-button { width: 44px; padding: 0 !important; font-size: 24px; }
+.panel-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
+.panel-avatar { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; margin: 12px 0; background: #dce6f7; color: #17233c; font-size: 36px; font-weight: 800; }
+.person-dates { display: grid; grid-template-columns: 80px 1fr; gap: 6px; }
+.person-dates dt { font-weight: 700; }
+.person-dates dd { margin: 0; }
+.notes { white-space: pre-wrap; }
+.upload-label { margin: 12px 0; }
+.relative-list { display: grid; gap: 8px; margin: 16px 0; }
+.relative-list div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; border-bottom: 1px solid #edf0f5; padding-bottom: 8px; }
+.add-relative { display: grid; gap: 10px; padding-top: 8px; }
+.add-relative h3 { margin: 8px 0 0; }
+.add-relative label input[type="checkbox"] { width: 20px; min-height: 20px; display: inline-block; }
+
+.person-node { width: 180px; height: 140px; border: 2px solid #9daabd; border-radius: 12px; background: white; display: grid; justify-items: center; align-content: center; gap: 4px; box-shadow: 0 4px 12px rgb(23 35 60 / 10%); }
+.person-node.selected { border-color: #2457a7; box-shadow: 0 0 0 4px rgb(36 87 167 / 22%); }
+.node-photo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+.node-avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #dce6f7; font-weight: 800; }
+.person-node strong { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-node small { color: #5a6678; }
+
+.search { position: relative; }
+.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.search input { width: 100%; border: 1px solid #9ba8bc; border-radius: 8px; padding: 8px 12px; }
+.search-results { position: absolute; z-index: 20; top: 48px; left: 0; right: 0; margin: 0; padding: 6px; list-style: none; border: 1px solid #d7deea; border-radius: 8px; background: white; box-shadow: 0 10px 24px rgb(23 35 60 / 16%); }
+.search-results button { width: 100%; border: 0; text-align: left; background: white; }
+.search-results button:hover { background: #eef2f7; }
+.muted { color: #67738a; padding: 10px; }
+.empty-state { width: min(420px, calc(100vw - 40px)); margin: 80px auto; padding: 24px; align-self: start; }
+.empty-state form { display: grid; gap: 12px; }
+
+@media (max-width: 700px) {
+  .app-shell { height: auto; min-height: 100vh; }
+  .topbar { grid-template-columns: 1fr auto; }
+  .topbar .search { grid-column: 1 / -1; grid-row: 2; }
+  .workspace { grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
+  .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
+  .relative-list div { grid-template-columns: 1fr; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { color: #eef3ff; background: #101827; }
+  .card, .topbar, .person-panel, .search-results { background: #1a2435; border-color: #39465a; }
+  .auth-card input, .person-panel input, .person-panel select, .empty-state input, .search input,
+  .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button,
+  .search-results button { background: #202d40; color: #eef3ff; border-color: #64718a; }
+  .tree-canvas { background: #141d2b; }
+  .person-node { background: #202d40; border-color: #71809a; }
+  .person-node small { color: #bbc6d8; }
+  .panel-avatar, .node-avatar { background: #354766; color: #eef3ff; }
+  .person-node.selected { border-color: #77a7ff; }
+  .search-results button:hover { background: #29374b; }
+  .relative-list div { border-color: #39465a; }
+  .error { background: #451d25; color: #ffdbe1; }
+  .notice { background: #193425; color: #d7f5e3; }
+}

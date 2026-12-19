@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /photos/{personId} {
+      allow read: if request.auth != null && request.auth.token.member == true;
+      allow create, update: if request.auth != null
+        && request.auth.token.member == true
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/png','image/webp']
+        && (
+          firestore.get(/databases/(default)/documents/people/$(personId)).data.createdBy == request.auth.uid
+          || request.auth.token.admin == true
+        );
+      allow delete: if request.auth != null
+        && request.auth.token.member == true
+        && (
+          firestore.get(/databases/(default)/documents/people/$(personId)).data.createdBy == request.auth.uid
+          || request.auth.token.admin == true
+        );
+    }
+  }
+}
