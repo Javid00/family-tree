@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { getAuthRedirectUrl, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
@@ -26,6 +26,7 @@ export function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { emailRedirectTo: getAuthRedirectUrl() },
         });
         if (error) throw error;
         if (data.user) {

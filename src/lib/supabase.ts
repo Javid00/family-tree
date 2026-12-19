@@ -13,3 +13,7 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     autoRefreshToken: true,
   },
 });
+
+export function getAuthRedirectUrl() {
+  return new URL(import.meta.env.BASE_URL, window.location.href).toString();
+}

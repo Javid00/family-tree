@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { getAuthRedirectUrl, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { claimMembership } from '../lib/db';
 
@@ -15,7 +15,11 @@ export function JoinPage() {
   async function resend() {
     setError('');
     try {
-      await supabase.auth.resend({ type: 'signup', email: user!.email! });
+      await supabase.auth.resend({
+        type: 'signup',
+        email: user!.email!,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
       setMessage('Verification email sent.');
     } catch {
       setError('Unable to resend verification email.');
