@@ -9,6 +9,7 @@ export function JoinPage() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [activating, setActivating] = useState(false);
   if (loading) return <div className="loading">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (admin) return <Navigate to="/" replace />;
@@ -28,20 +29,31 @@ export function JoinPage() {
   }
 
   async function activate() {
+    if (activating) return;
     setError('');
     setMessage('');
+    setActivating(true);
     try {
       await refresh();
-      const { data } = await supabase.auth.getUser();
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
       if (!data.user?.email_confirmed_at) {
         setError('Verify your email first.');
         return;
       }
       await claimMembership();
       await refresh();
+      const { data: refreshed, error: refreshedUserError } = await supabase.auth.getUser();
+      if (refreshedUserError) throw refreshedUserError;
+      if (refreshed.user?.app_metadata?.admin !== true) {
+        setError('Access was claimed, but this invitation did not grant platform-admin access. The project owner must check the invite.');
+        return;
+      }
       navigate('/');
-    } catch {
-      setError('Activation unavailable. Make sure you were invited and try again.');
+    } catch (caught) {
+      setError(caught instanceof Error ? `Activation failed: ${caught.message}` : 'Activation failed. Please try again.');
+    } finally {
+      setActivating(false);
     }
   }
 
@@ -54,7 +66,10 @@ export function JoinPage() {
         {error && <div role="alert" className="error">{error}</div>}
         {message && <div className="notice">{message}</div>}
         <button type="button" onClick={resend}>Resend verification</button>
-        <button type="button" className="primary" onClick={activate}>Activate access</button>
+        {activating && <div role="status" aria-live="polite">Activating access…</div>}
+        <button type="button" className="primary" onClick={activate} disabled={activating}>
+          {activating ? 'Activating…' : 'Activate access'}
+        </button>
         <button type="button" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </section>
     </main>

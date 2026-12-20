@@ -157,6 +157,14 @@ export async function deletePerson(input: { treeId: string; id: string }): Promi
 
 export async function claimMembership(): Promise<void> {
   const { error } = await supabase.functions.invoke('claim-membership', { body: {} });
-  if (error) throw new Error(error.message);
-  await supabase.auth.refreshSession();
+  if (error) {
+    const context = 'context' in error ? error.context : undefined;
+    if (context instanceof Response) {
+      const message = (await context.clone().text()).trim();
+      throw new Error(message || `Activation failed (${context.status}).`);
+    }
+    throw new Error(error.message);
+  }
+  const { error: refreshError } = await supabase.auth.refreshSession();
+  if (refreshError) throw new Error(`Access was claimed, but session refresh failed: ${refreshError.message}`);
 }
