@@ -130,9 +130,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .person-node { width: 156px; height: 124px; border: 0; border-radius: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 2px; box-shadow: none; }
 .person-node.selected { border: 0; background: transparent; box-shadow: none; }
-.node-photo, .node-avatar { flex: 0 0 46px; width: 46px; height: 46px; border: 2px solid #aeb9ca; border-radius: 50%; }
+.node-portrait { position: relative; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; }
+.node-photo, .node-avatar { display: block; width: 46px; height: 46px; border: 2px solid #aeb9ca; border-radius: 50%; }
 .node-photo { object-fit: cover; }
 .node-avatar { display: grid; place-items: center; background: #dce6f7; font-size: .82rem; font-weight: 800; }
+.node-edge-handle { width: 1px !important; height: 1px !important; min-width: 1px; border: 0 !important; background: transparent !important; opacity: 0; }
 .person-node.selected .node-photo, .person-node.selected .node-avatar { border-color: #2457a7; box-shadow: 0 0 0 3px rgb(36 87 167 / 22%); }
 .person-node strong { max-width: 152px; overflow: hidden; font-size: .82rem; line-height: 1.15; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .person-node small { max-width: 152px; overflow: hidden; color: #5a6678; font-size: .7rem; line-height: 1.1; text-align: center; text-overflow: ellipsis; white-space: nowrap; }

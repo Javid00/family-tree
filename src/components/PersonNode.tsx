@@ -25,16 +25,24 @@ function PersonNode({ data }: NodeProps<NodeData>) {
   const personLocation = location(person);
   return (
     <article className={`person-node ${data.selected ? 'selected' : ''}`} aria-label={person.name}>
-      <Handle type="target" position={Position.Top} />
-      {person.photoURL ? (
-        <img className="node-photo" src={person.photoURL} alt={`Photo of ${person.name}`} referrerPolicy="no-referrer" />
-      ) : (
-        <div className="node-avatar" aria-hidden="true">{initials(person.name)}</div>
-      )}
+      <div className="node-portrait">
+        <Handle id="parent-source-top" className="node-edge-handle" type="source" position={Position.Top} />
+        <Handle id="parent-target-top" className="node-edge-handle" type="target" position={Position.Top} />
+        <Handle id="parent-source-bottom" className="node-edge-handle" type="source" position={Position.Bottom} />
+        <Handle id="parent-target-bottom" className="node-edge-handle" type="target" position={Position.Bottom} />
+        <Handle id="partner-source-left" className="node-edge-handle" type="source" position={Position.Left} />
+        <Handle id="partner-target-left" className="node-edge-handle" type="target" position={Position.Left} />
+        <Handle id="partner-source-right" className="node-edge-handle" type="source" position={Position.Right} />
+        <Handle id="partner-target-right" className="node-edge-handle" type="target" position={Position.Right} />
+        {person.photoURL ? (
+          <img className="node-photo" src={person.photoURL} alt={`Photo of ${person.name}`} referrerPolicy="no-referrer" />
+        ) : (
+          <div className="node-avatar" aria-hidden="true">{initials(person.name)}</div>
+        )}
+      </div>
       <strong>{person.name}</strong>
       {personYears && <small>{personYears}</small>}
       {personLocation && <small className="node-location">{personLocation}</small>}
-      <Handle type="source" position={Position.Bottom} />
     </article>
   );
 }
