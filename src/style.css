@@ -99,6 +99,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .person-dates { display: grid; grid-template-columns: 80px 1fr; gap: 6px; }
 .person-dates dt { font-weight: 700; }
 .person-dates dd { margin: 0; }
+.person-details-form { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; }
+.person-details-form h3 { margin: 0; }
+.person-details-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .notes { white-space: pre-wrap; }
 .upload-label { margin: 12px 0; }
 .relative-list { display: grid; gap: 8px; margin: 16px 0; }
@@ -176,6 +179,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .person-node.selected { border-color: #77a7ff; }
   .search-results button:hover { background: #29374b; }
   .relative-list div { border-color: #39465a; }
+  .person-details-form { border-color: #39465a; }
   .relationship-editor { border-color: #39465a; }
   .relationship-editor > p { color: #bbc6d8; }
   .inline-form { border-color: #39465a; }

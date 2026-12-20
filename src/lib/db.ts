@@ -11,6 +11,8 @@ export function validatePerson(person: Partial<Person>): string | null {
   if (person.birthDate && person.deathDate && person.deathDate < person.birthDate) {
     return 'Death date cannot be before birth date.';
   }
+  if (person.city && person.city.length > 100) return 'City must be at most 100 characters.';
+  if (person.country && person.country.length > 100) return 'Country must be at most 100 characters.';
   if (person.gender && !['female', 'male', 'other'].includes(person.gender)) return 'Invalid gender.';
   if (person.notes && person.notes.length > 1000) return 'Notes must be at most 1000 characters.';
   if ((person.parentIds?.length ?? 0) > 2) return 'A person can have at most two parents.';
@@ -38,7 +40,7 @@ export function subscribePeople(treeId: string, callback: (people: Person[]) => 
   async function load() {
     const { data, error } = await supabase
       .from('people')
-      .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+      .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
       .eq('tree_id', treeId);
     if (error) {
       onError?.(error.message);
@@ -64,6 +66,8 @@ export function subscribePeople(treeId: string, callback: (people: Person[]) => 
         name: row.name,
         birthDate: row.birth_date ?? undefined,
         deathDate: row.death_date ?? undefined,
+        city: row.city ?? undefined,
+        country: row.country ?? undefined,
         gender: row.gender ?? undefined,
         photoURL,
         notes: row.notes ?? undefined,
@@ -100,6 +104,8 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
       name: input.name.trim(),
       birth_date: input.birthDate || null,
       death_date: input.deathDate || null,
+      city: input.city?.trim() || null,
+      country: input.country?.trim() || null,
       gender: input.gender || null,
       photo_url: input.photoURL || null,
       notes: input.notes || null,
@@ -107,7 +113,7 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
       partner_ids: [],
       created_by: userData.user.id,
     })
-    .select('id,name,birth_date,death_date,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+    .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
     .single();
   if (error || !data) throw new Error(error?.message || 'Unable to create person.');
   return {
@@ -115,6 +121,8 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
     name: data.name,
     birthDate: data.birth_date ?? undefined,
     deathDate: data.death_date ?? undefined,
+    city: data.city ?? undefined,
+    country: data.country ?? undefined,
     gender: data.gender ?? undefined,
     photoURL: data.photo_url ?? undefined,
     notes: data.notes ?? undefined,
@@ -123,6 +131,27 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
     createdBy: data.created_by,
     createdAt: data.created_at,
   };
+}
+
+export async function updatePersonDetails(
+  treeId: string,
+  personId: string,
+  input: Pick<Person, 'name' | 'birthDate' | 'deathDate' | 'city' | 'country'>,
+): Promise<void> {
+  const validation = validatePerson({ ...input, parentIds: [], partnerIds: [] });
+  if (validation) throw new Error(validation);
+
+  const { error } = await supabase
+    .from('people')
+    .update({
+      birth_date: input.birthDate || null,
+      death_date: input.deathDate || null,
+      city: input.city?.trim() || null,
+      country: input.country?.trim() || null,
+    })
+    .eq('id', personId)
+    .eq('tree_id', treeId);
+  if (error) throw new Error(error.message);
 }
 
 export async function uploadPhoto(treeId: string, personId: string, file: File): Promise<string> {

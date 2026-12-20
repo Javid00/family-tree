@@ -3,6 +3,8 @@ export type Person = {
   name: string;
   birthDate?: string;
   deathDate?: string;
+  city?: string;
+  country?: string;
   gender?: 'female' | 'male' | 'other';
   photoURL?: string;
   notes?: string;
