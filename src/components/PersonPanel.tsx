@@ -49,7 +49,7 @@ async function cropFace(image: ImageBitmap, box: FaceBox): Promise<Blob> {
 
 export function PersonPanel({ person, people, treeId, canManageTree, onPeopleChanged, onClose }: Props) {
   const { user, admin } = useAuth();
-  const canManagePerson = person.createdBy === user?.id || admin || canManageTree;
+  const canDeletePerson = person.createdBy === user?.id || admin || canManageTree;
   const map = Object.fromEntries(people.map((item) => [item.id, item]));
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -401,7 +401,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
             {(person.city || person.country) && <><dt>Lives in</dt><dd>{[person.city, person.country].filter(Boolean).join(', ')}</dd></>}
             {person.gender && <><dt>Gender</dt><dd>{person.gender}</dd></>}
           </dl>
-          {canManagePerson && <button type="button" onClick={startEditingDetails}>Edit person</button>}
+          <button type="button" onClick={startEditingDetails}>Edit person</button>
         </>
       )}
       {editingDetails && (
@@ -555,7 +555,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
         )}
         <button className="primary" type="submit">Add relationship</button>
       </form>
-      {canManagePerson && (
+      {canDeletePerson && (
         <button type="button" className="danger" onClick={handleDelete}>Delete person</button>
       )}
     </aside>
