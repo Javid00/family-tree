@@ -7,7 +7,9 @@ type AuthValue = {
   loading: boolean;
   member: boolean;
   admin: boolean;
+  passwordRecovery: boolean;
   refresh: () => Promise<void>;
+  clearPasswordRecovery: () => void;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -17,6 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   async function readClaims(currentUser: User) {
     setMember(currentUser.app_metadata?.member === true);
@@ -34,7 +37,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       if (currentUser) await readClaims(currentUser);
@@ -61,7 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  return <AuthContext.Provider value={{ user, loading, member, admin, refresh }}>{children}</AuthContext.Provider>;
+  function clearPasswordRecovery() {
+    setPasswordRecovery(false);
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, loading, member, admin, passwordRecovery, refresh, clearPasswordRecovery }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

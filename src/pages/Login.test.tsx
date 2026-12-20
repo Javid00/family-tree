@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   signUp: vi.fn(),
   signInWithPassword: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
   resend: vi.fn(),
 }));
 
@@ -17,6 +18,7 @@ vi.mock('../lib/supabase', () => ({
     auth: {
       signUp: mocks.signUp,
       signInWithPassword: mocks.signInWithPassword,
+      resetPasswordForEmail: mocks.resetPasswordForEmail,
       resend: mocks.resend,
     },
   },
@@ -59,6 +61,26 @@ describe('LoginPage signup flow', () => {
         options: { emailRedirectTo: 'https://family.example/' },
       });
       expect(screen.getByRole('status').textContent).toContain('Verification request submitted');
+    });
+  });
+
+  it('sends a password reset email to the app redirect and avoids account enumeration', async () => {
+    mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'family@example.com' } });
+    fireEvent.submit(screen.getByLabelText('Email').closest('form') as HTMLFormElement);
+
+    await waitFor(() => {
+      expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith('family@example.com', {
+        redirectTo: 'https://family.example/',
+      });
+      expect(screen.getByRole('status').textContent).toContain('If an account exists');
     });
   });
 });

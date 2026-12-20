@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Protected } from './components/Protected';
 import { LoginPage } from './pages/Login';
+import { ResetPasswordPage } from './pages/ResetPassword';
 import { JoinPage } from './pages/Join';
 import { SearchBox } from './components/SearchBox';
 import { TreeView } from './components/TreeView';
@@ -384,8 +385,10 @@ export default function App() {
   return (
     <AuthProvider>
       <HashRouter>
+        <PasswordRecoveryRedirect />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/join" element={<JoinPage />} />
           <Route element={<Protected />}>
             <Route path="/" element={<TreePage />} />
@@ -394,4 +397,18 @@ export default function App() {
       </HashRouter>
     </AuthProvider>
   );
+}
+
+function PasswordRecoveryRedirect() {
+  const { passwordRecovery } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (passwordRecovery && location.pathname !== '/reset-password') {
+      navigate('/reset-password', { replace: true });
+    }
+  }, [location.pathname, navigate, passwordRecovery]);
+
+  return null;
 }

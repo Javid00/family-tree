@@ -16,6 +16,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .auth-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .card { background: white; border: 1px solid #d7deea; border-radius: 14px; box-shadow: 0 12px 32px rgb(23 35 60 / 10%); }
 .auth-card { width: min(420px, 100%); padding: 28px; display: grid; gap: 14px; }
+.auth-card form { display: grid; gap: 14px; }
 .auth-card h1 { margin: 0 0 4px; }
 .auth-card label, .person-panel label, .empty-state label { display: grid; gap: 6px; font-weight: 700; }
 .auth-card input, .person-panel input, .person-panel select, .empty-state input { width: 100%; border: 1px solid #9ba8bc; border-radius: 8px; padding: 10px 12px; background: white; color: inherit; }

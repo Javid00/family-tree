@@ -5,7 +5,7 @@ An invite-only family tree app with React, Supabase Auth, Postgres, Storage, and
 ## Supabase project setup
 
 1. In Supabase, enable **Authentication → Providers → Email** and email confirmation.
-2. Set **Authentication → URL Configuration → Site URL** to the deployed app URL. Add that URL and `http://localhost:5173` to allowed redirect URLs.
+2. Set **Authentication → URL Configuration → Site URL** to the deployed app URL. Add that URL and `http://localhost:5173` to allowed redirect URLs; password recovery emails redirect to the app URL before opening the reset screen.
 3. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for local work. For Pages builds, set those as GitHub Actions repository secrets. Never use a Supabase service-role/secret key in frontend code or GitHub Actions.
 
 ## Apply database schema
