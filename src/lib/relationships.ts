@@ -293,6 +293,20 @@ export function getCalculatedRelationships(map: PeopleMap, fromId: string): Arra
     .sort((a, b) => a.relationship.localeCompare(b.relationship) || a.person.name.localeCompare(b.person.name));
 }
 
+export function getPotentialSurnameMatches(map: PeopleMap, fromId: string): Person[] {
+  const person = map[fromId];
+  const surname = person?.lastName?.trim().toLocaleLowerCase();
+  if (!surname) return [];
+  const resolve = createRelationshipResolver(map);
+  return Object.values(map)
+    .filter((candidate) =>
+      candidate.id !== fromId
+      && candidate.lastName?.trim().toLocaleLowerCase() === surname
+      && !resolve(fromId, candidate.id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function validateParentLink(map: PeopleMap, parentId: string, childId: string): string | null {
   if (parentId === childId) return 'A person cannot be their own parent.';
   const parent = map[parentId];

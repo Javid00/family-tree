@@ -34,6 +34,7 @@ function TreePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [centerRequest, setCenterRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [treeName, setTreeName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [error, setError] = useState('');
@@ -112,15 +113,17 @@ function TreePage() {
   async function addFirst(event: FormEvent) {
     event.preventDefault();
     setError('');
-    const validation = validatePerson({ name: firstName, parentIds: [], partnerIds: [] });
+    const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+    const validation = validatePerson({ name, firstName, lastName, parentIds: [], partnerIds: [] });
     if (validation) {
       setError(validation);
       return;
     }
     if (!selectedTreeId) return;
     try {
-      const person = await createPerson(selectedTreeId, { name: firstName.trim() });
+      const person = await createPerson(selectedTreeId, { name, firstName: firstName.trim(), lastName: lastName.trim() });
       setFirstName('');
+      setLastName('');
       setSelectedId(person.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to add person.');
@@ -352,7 +355,8 @@ function TreePage() {
             <section className="empty-state card">
               <h2>Add the first person to {selectedTree?.name}</h2>
               <form onSubmit={addFirst}>
-                <label>Name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required /></label>
+                <label>First name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required /></label>
+                <label>Last name<input value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={100} /></label>
                 {error && <div role="alert" className="error">{error}</div>}
                 <button className="primary" type="submit">Add person</button>
               </form>

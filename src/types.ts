@@ -1,6 +1,8 @@
 export type Person = {
   id: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
   birthDate?: string;
   deathDate?: string;
   city?: string;

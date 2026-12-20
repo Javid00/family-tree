@@ -20,6 +20,8 @@ npx --yes supabase@latest db push --remote --yes
 
 The multi-tree migration intentionally does **not** assign existing `people` rows to a tree. Those rows remain in the database with a null `tree_id` and are inaccessible through the new tree interface. New records are always created within a selected tree.
 
+The person-name migration adds `first_name` and `last_name`, backfills them by splitting existing names at the first word, and preserves `name` as the display value.
+
 ## Platform administrator bootstrap
 
 Platform admins approve new-tree requests. To designate the first platform admin, add a row in **Table Editor → invites** with the admin’s lowercase email and `admin = true`. Sign in as that verified user and open the app’s `/#/join` route to activate the admin invite. The invite is single-use.
@@ -61,7 +63,8 @@ The GitHub Actions workflow builds and publishes `dist`. The repository must be 
 
 - Invitations for new accounts rely on Supabase Auth email delivery; existing users see invitations in-app and may need the app URL shared with them.
 - Photos use expiring signed URLs; clients refresh them when loading the tree.
+- Face detection runs locally when the browser supports its Face Detector API; users can also create a crop manually. Only a selected crop is uploaded.
 - There are no per-user rate limits.
-- No general profile-edit form or tree deletion workflow is provided.
+- No tree deletion workflow is provided.
 - Tree access requests and platform tree approvals are reviewed manually.
 - Dagre does not guarantee that partners share a row.

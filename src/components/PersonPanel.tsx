@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Person } from '../types';
-import { getCalculatedRelationships, validateParentLink } from '../lib/relationships';
-import { validatePerson, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
+import { getCalculatedRelationships, getPotentialSurnameMatches, validateParentLink } from '../lib/relationships';
+import { validatePerson, validatePhoto, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 
 type Props = {
@@ -22,6 +22,31 @@ type DirectRelationship = {
   otherName: string;
 };
 
+type FaceBox = { x: number; y: number; width: number; height: number };
+type DetectedFace = { boundingBox: FaceBox };
+type LocalFaceDetector = { detect(image: ImageBitmap): Promise<DetectedFace[]> };
+type FaceDetectorConstructor = new (options?: { maxDetectedFaces?: number; fastMode?: boolean }) => LocalFaceDetector;
+type PhotoChoice = { label: string; blob: Blob; previewURL: string };
+
+async function cropFace(image: ImageBitmap, box: FaceBox): Promise<Blob> {
+  const side = Math.min(image.width, image.height, Math.max(box.width, box.height) * 2.2);
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const sourceX = Math.max(0, Math.min(image.width - side, centerX - side / 2));
+  const sourceY = Math.max(0, Math.min(image.height - side, centerY - side / 2));
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Unable to prepare the selected face crop.');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, sourceX, sourceY, side, side, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+  if (!blob) throw new Error('Unable to create the selected face crop.');
+  return blob;
+}
+
 export function PersonPanel({ person, people, treeId, canManageTree, onPeopleChanged, onClose }: Props) {
   const { user, admin } = useAuth();
   const canManagePerson = person.createdBy === user?.id || admin || canManageTree;
@@ -31,7 +56,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const [kind, setKind] = useState<'parent' | 'child' | 'partner'>('partner');
   const [existingId, setExistingId] = useState('');
   const [newPerson, setNewPerson] = useState(false);
-  const [name, setName] = useState('');
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newLastName, setNewLastName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [deathDate, setDeathDate] = useState('');
   const [removingRelationship, setRemovingRelationship] = useState<string | null>(null);
@@ -39,12 +65,31 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsBirthDate, setDetailsBirthDate] = useState('');
   const [detailsDeathDate, setDetailsDeathDate] = useState('');
+  const [detailsFirstName, setDetailsFirstName] = useState('');
+  const [detailsLastName, setDetailsLastName] = useState('');
   const [detailsCity, setDetailsCity] = useState('');
   const [detailsCountry, setDetailsCountry] = useState('');
+  const [detailsGender, setDetailsGender] = useState<'' | 'female' | 'male' | 'other'>('');
+  const [detailsNotes, setDetailsNotes] = useState('');
+  const [photoChoices, setPhotoChoices] = useState<PhotoChoice[]>([]);
+  const [photoPreviewURL, setPhotoPreviewURL] = useState('');
+  const [manualPhotoFile, setManualPhotoFile] = useState<File | null>(null);
+  const [detectingFaces, setDetectingFaces] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   useEffect(() => {
     setEditingDetails(false);
+    setPhotoChoices([]);
+    setPhotoPreviewURL('');
+    setManualPhotoFile(null);
+    setError('');
+    setMessage('');
   }, [person.id]);
+
+  useEffect(() => () => photoChoices.forEach((choice) => URL.revokeObjectURL(choice.previewURL)), [photoChoices]);
+  useEffect(() => () => {
+    if (photoPreviewURL) URL.revokeObjectURL(photoPreviewURL);
+  }, [photoPreviewURL]);
 
   function initials() {
     return person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
@@ -53,19 +98,109 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   async function handlePhoto(file: File | undefined) {
     if (!file) return;
     setError('');
+    setMessage('');
+    setPhotoChoices([]);
+    const invalidPhoto = await validatePhoto(file);
+    if (invalidPhoto) {
+      setError(invalidPhoto);
+      return;
+    }
+    setManualPhotoFile(file);
+    setPhotoPreviewURL(URL.createObjectURL(file));
+    const Detector = (window as Window & { FaceDetector?: FaceDetectorConstructor }).FaceDetector;
+    if (typeof createImageBitmap !== 'function') {
+      setPhotoChoices([{ label: 'Use full photo', blob: file, previewURL: URL.createObjectURL(file) }]);
+      setMessage('This browser cannot create local face crops. Select “Use full photo” to save the image as-is.');
+      return;
+    }
+    if (!Detector) {
+      setPhotoChoices([{ label: 'Use full photo', blob: file, previewURL: URL.createObjectURL(file) }]);
+      setMessage('Automatic face detection is unavailable in this browser. Click a face below to crop it, or use the full photo.');
+      return;
+    }
+
+    setDetectingFaces(true);
+    let image: ImageBitmap | null = null;
     try {
-      await uploadPhoto(treeId, person.id, file);
-      setMessage('Photo updated.');
+      const bitmap = await createImageBitmap(file);
+      image = bitmap;
+      const faces = await new Detector({ maxDetectedFaces: 10, fastMode: true }).detect(bitmap);
+      if (!faces.length) {
+        setPhotoChoices([{ label: 'Use full photo', blob: file, previewURL: URL.createObjectURL(file) }]);
+        setMessage('No faces were detected. Click a face in the photo below to create a crop.');
+        return;
+      }
+      const choices = await Promise.all(faces.map(async (face, index) => ({
+        label: `Detected face ${index + 1}`,
+        blob: await cropFace(bitmap, face.boundingBox),
+        previewURL: '',
+      })));
+      setPhotoChoices(choices.map((choice) => ({ ...choice, previewURL: URL.createObjectURL(choice.blob) })));
+      setMessage('Choose the face crop for this person. The photo stays in your browser until you select a crop.');
+    } catch (caught) {
+      setError(caught instanceof Error
+        ? `Local face detection failed: ${caught.message}`
+        : 'Local face detection failed. You can still select a crop manually.');
+      setPhotoChoices([{ label: 'Use full photo', blob: file, previewURL: URL.createObjectURL(file) }]);
+      setMessage('Click a face in the photo below to create a crop.');
+    } finally {
+      image?.close();
+      setDetectingFaces(false);
+    }
+  }
+
+  async function handleManualFacePick(imageElement: HTMLImageElement, clientX: number, clientY: number) {
+    if (!manualPhotoFile) return;
+    const bounds = imageElement.getBoundingClientRect();
+    const x = ((clientX - bounds.left) / bounds.width) * imageElement.naturalWidth;
+    const y = ((clientY - bounds.top) / bounds.height) * imageElement.naturalHeight;
+    let image: ImageBitmap | null = null;
+    try {
+      image = await createImageBitmap(manualPhotoFile);
+      const faceSide = Math.min(image.width, image.height) * 0.18;
+      const crop = await cropFace(image, {
+        x: x - faceSide / 2,
+        y: y - faceSide / 2,
+        width: faceSide,
+        height: faceSide,
+      });
+      setPhotoChoices([{ label: 'Manual face crop', blob: crop, previewURL: URL.createObjectURL(crop) }]);
+      setMessage('Crop ready. Select “Use this crop” to save it to this person.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to create a manual face crop.');
+    } finally {
+      image?.close();
+    }
+  }
+
+  async function handleChoosePhoto(choice: PhotoChoice) {
+    setError('');
+    setMessage('');
+    setUploadingPhoto(true);
+    try {
+      await uploadPhoto(treeId, person.id, choice.blob);
+      const refreshed = await onPeopleChanged();
+      setPhotoChoices([]);
+      setPhotoPreviewURL('');
+      setManualPhotoFile(null);
+      setMessage(refreshed ? 'Photo updated.' : 'Photo saved, but the tree could not be refreshed.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to upload photo.');
+    } finally {
+      setUploadingPhoto(false);
     }
   }
 
   function startEditingDetails() {
+    const names = person.name.trim().split(/\s+/);
+    setDetailsFirstName(person.firstName ?? names[0] ?? '');
+    setDetailsLastName(person.lastName ?? names.slice(1).join(' '));
     setDetailsBirthDate(person.birthDate ?? '');
     setDetailsDeathDate(person.deathDate ?? '');
     setDetailsCity(person.city ?? '');
     setDetailsCountry(person.country ?? '');
+    setDetailsGender(person.gender ?? '');
+    setDetailsNotes(person.notes ?? '');
     setError('');
     setMessage('');
     setEditingDetails(true);
@@ -77,12 +212,29 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     setMessage('');
     setSavingDetails(true);
     try {
+      const name = [detailsFirstName.trim(), detailsLastName.trim()].filter(Boolean).join(' ');
+      const validation = validatePerson({
+        name,
+        firstName: detailsFirstName,
+        lastName: detailsLastName,
+        birthDate: detailsBirthDate,
+        deathDate: detailsDeathDate,
+        city: detailsCity,
+        country: detailsCountry,
+        gender: detailsGender || undefined,
+        notes: detailsNotes,
+      });
+      if (validation) throw new Error(validation);
       await updatePersonDetails(treeId, person.id, {
-        name: person.name,
+        name,
+        firstName: detailsFirstName,
+        lastName: detailsLastName,
         birthDate: detailsBirthDate || undefined,
         deathDate: detailsDeathDate || undefined,
         city: detailsCity,
         country: detailsCountry,
+        gender: detailsGender || undefined,
+        notes: detailsNotes,
       });
       const refreshed = await onPeopleChanged();
       setEditingDetails(false);
@@ -102,10 +254,15 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     try {
       let otherId = existingId;
       if (newPerson) {
-        const validation = validatePerson({ name, birthDate, deathDate, parentIds: [], partnerIds: [] });
+        const name = [newFirstName.trim(), newLastName.trim()].filter(Boolean).join(' ');
+        const validation = validatePerson({
+          name, firstName: newFirstName, lastName: newLastName, birthDate, deathDate, parentIds: [], partnerIds: [],
+        });
         if (validation) throw new Error(validation);
         created = await createPerson(treeId, {
-          name: name.trim(),
+          name,
+          firstName: newFirstName.trim(),
+          lastName: newLastName.trim(),
           birthDate: birthDate || undefined,
           deathDate: deathDate || undefined,
         });
@@ -137,7 +294,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       }
       const refreshed = await onPeopleChanged();
       setMessage(refreshed ? 'Relationship added.' : 'Relationship added, but the tree could not be refreshed.');
-      setName('');
+      setNewFirstName('');
+      setNewLastName('');
       setBirthDate('');
       setDeathDate('');
       setExistingId('');
@@ -222,6 +380,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     }),
   ];
   const calculatedRelationships = getCalculatedRelationships(map, person.id);
+  const potentialSurnameMatches = getPotentialSurnameMatches(map, person.id);
 
   return (
     <aside className="person-panel" aria-label={`Details for ${person.name}`}>
@@ -234,19 +393,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       ) : (
         <div className="panel-avatar" aria-hidden="true">{initials()}</div>
       )}
-      {editingDetails ? (
-        <form className="person-details-form" onSubmit={handleSaveDetails}>
-          <h3>Edit personal details</h3>
-          <label>Birth date<input type="date" value={detailsBirthDate} onChange={(event) => setDetailsBirthDate(event.target.value)} /></label>
-          <label>Death date<input type="date" value={detailsDeathDate} onChange={(event) => setDetailsDeathDate(event.target.value)} /></label>
-          <label>City where they live<input value={detailsCity} onChange={(event) => setDetailsCity(event.target.value)} maxLength={100} /></label>
-          <label>Country where they live<input value={detailsCountry} onChange={(event) => setDetailsCountry(event.target.value)} maxLength={100} /></label>
-          <div className="person-details-actions">
-            <button type="button" disabled={savingDetails} onClick={() => setEditingDetails(false)}>Cancel</button>
-            <button className="primary" type="submit" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save details'}</button>
-          </div>
-        </form>
-      ) : (
+      {!editingDetails && (
         <>
           <dl className="person-dates">
             {person.birthDate && <><dt>Born</dt><dd>{person.birthDate}</dd></>}
@@ -254,10 +401,84 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
             {(person.city || person.country) && <><dt>Lives in</dt><dd>{[person.city, person.country].filter(Boolean).join(', ')}</dd></>}
             {person.gender && <><dt>Gender</dt><dd>{person.gender}</dd></>}
           </dl>
-          {canManagePerson && <button type="button" onClick={startEditingDetails}>Edit dates and location</button>}
+          {canManagePerson && <button type="button" onClick={startEditingDetails}>Edit person</button>}
         </>
       )}
-      {person.notes && <p className="notes">{person.notes}</p>}
+      {editingDetails && (
+        <form className="person-details-form" onSubmit={handleSaveDetails}>
+          <h3>Edit person</h3>
+          <label>First name<input value={detailsFirstName} onChange={(event) => setDetailsFirstName(event.target.value)} maxLength={100} required /></label>
+          <label>Last name<input value={detailsLastName} onChange={(event) => setDetailsLastName(event.target.value)} maxLength={100} /></label>
+          <label>Gender
+            <select value={detailsGender} onChange={(event) => setDetailsGender(event.target.value as '' | 'female' | 'male' | 'other')}>
+              <option value="">Not specified</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Birth date<input type="date" value={detailsBirthDate} onChange={(event) => setDetailsBirthDate(event.target.value)} /></label>
+          <label>Death date<input type="date" value={detailsDeathDate} onChange={(event) => setDetailsDeathDate(event.target.value)} /></label>
+          <label>City where they live<input value={detailsCity} onChange={(event) => setDetailsCity(event.target.value)} maxLength={100} /></label>
+          <label>Country where they live<input value={detailsCountry} onChange={(event) => setDetailsCountry(event.target.value)} maxLength={100} /></label>
+          <label>Notes<textarea value={detailsNotes} onChange={(event) => setDetailsNotes(event.target.value)} maxLength={1000} rows={4} /></label>
+          <div className="photo-editor">
+            <label className="upload-label">Choose photo
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={detectingFaces || uploadingPhoto}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  void handlePhoto(file);
+                }}
+              />
+            </label>
+            <p>Face detection and crop selection happen in this browser. Only the photo or crop you select is uploaded.</p>
+            {detectingFaces && <p role="status">Detecting faces on this device…</p>}
+            {manualPhotoFile && photoPreviewURL && typeof createImageBitmap === 'function' && (
+              <div>
+                <p>Click the center of a face to create a crop manually.</p>
+                <button
+                  type="button"
+                  className="photo-crop-target"
+                  aria-label="Click a face in this photo to crop it"
+                  onClick={(event) => {
+                    const image = event.currentTarget.querySelector('img');
+                    if (image) {
+                      const bounds = image.getBoundingClientRect();
+                      const x = event.detail === 0 ? bounds.left + bounds.width / 2 : event.clientX;
+                      const y = event.detail === 0 ? bounds.top + bounds.height / 2 : event.clientY;
+                      void handleManualFacePick(image, x, y);
+                    }
+                  }}
+                >
+                  <img src={photoPreviewURL} alt="" />
+                </button>
+              </div>
+            )}
+            {!!photoChoices.length && (
+              <div className="photo-choices">
+                {photoChoices.map((choice, index) => (
+                  <div className="photo-choice" key={`${choice.label}-${index}`}>
+                    <img src={choice.previewURL} alt={choice.label} />
+                    <span>{choice.label}</span>
+                    <button type="button" disabled={uploadingPhoto} onClick={() => void handleChoosePhoto(choice)}>
+                      {uploadingPhoto ? 'Saving…' : 'Use this crop'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="person-details-actions">
+            <button type="button" disabled={savingDetails || uploadingPhoto} onClick={() => setEditingDetails(false)}>Cancel</button>
+            <button className="primary" type="submit" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save profile'}</button>
+          </div>
+        </form>
+      )}
+      {!editingDetails && person.notes && <p className="notes">{person.notes}</p>}
       {error && <div role="alert" className="error">{error}</div>}
       {message && <div role="status" className="notice">{message}</div>}
       <section className="relationship-editor" aria-label="Edit relationships">
@@ -278,12 +499,6 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
         ) : <p>No direct relationships yet.</p>}
         <p>To correct a relationship, remove it here, then add the correct type below.</p>
       </section>
-      {canManagePerson && (
-        <label className="upload-label">Upload photo
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
-        </label>
-      )}
-
       <section className="calculated-relatives" aria-label="Calculated family relationships">
         <h3>Calculated family relationships</h3>
         <p>Based on parent links and recorded partner links (assumed current).</p>
@@ -298,6 +513,20 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
           </ul>
         ) : <p>No connected family relationships are recorded.</p>}
       </section>
+      {!!potentialSurnameMatches.length && (
+        <section className="calculated-relatives" aria-label="Possible surname matches">
+          <h3>Possible relatives with the same last name</h3>
+          <p>These are hints only. A shared last name does not confirm a family relationship.</p>
+          <ul>
+            {potentialSurnameMatches.map((relative) => (
+              <li key={relative.id}>
+                <span>{relative.name}</span>
+                <small>Possible match</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>
@@ -311,7 +540,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
         <label><input type="checkbox" checked={newPerson} onChange={(event) => setNewPerson(event.target.checked)} /> Create a new person</label>
         {newPerson ? (
           <>
-            <label>Name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} /></label>
+            <label>First name<input value={newFirstName} onChange={(event) => setNewFirstName(event.target.value)} maxLength={100} required /></label>
+            <label>Last name<input value={newLastName} onChange={(event) => setNewLastName(event.target.value)} maxLength={100} /></label>
             <label>Birth date<input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /></label>
             <label>Death date<input type="date" value={deathDate} onChange={(event) => setDeathDate(event.target.value)} /></label>
           </>

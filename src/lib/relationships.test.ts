@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../types';
-import { getCalculatedRelationships, getRelationshipLabel, getRelatives, validateParentLink } from './relationships';
+import {
+  getCalculatedRelationships, getPotentialSurnameMatches, getRelationshipLabel, getRelatives, validateParentLink,
+} from './relationships';
 
 const p = (id: string, parentIds: string[] = [], partnerIds: string[] = []): Person =>
   ({ id, name: id, parentIds, partnerIds, createdBy: 'test' });
@@ -101,5 +103,17 @@ describe('detailed relationship calculation', () => {
       person: family.cousinChild,
       relationship: 'First cousin once removed',
     });
+  });
+
+  it('shows surname matches only as unconfirmed hints, never as calculated relationships', () => {
+    const names: Record<string, Person> = {
+      person: { ...p('person'), lastName: 'Smith' },
+      linked: { ...p('linked', ['person']), lastName: 'Smith' },
+      possible: { ...p('possible'), lastName: 'smith' },
+      unrelated: { ...p('unrelated'), lastName: 'Jones' },
+    };
+
+    expect(getPotentialSurnameMatches(names, 'person').map((match) => match.id)).toEqual(['possible']);
+    expect(getRelationshipLabel(names, 'person', 'possible')).toBeNull();
   });
 });

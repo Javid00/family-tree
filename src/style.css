@@ -104,6 +104,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .person-details-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .notes { white-space: pre-wrap; }
 .upload-label { margin: 12px 0; }
+.photo-editor { display: grid; gap: 8px; padding-top: 8px; }
+.photo-editor > p { margin: 0; color: #536176; font-size: .9rem; }
+.photo-crop-target { width: 100%; padding: 0; border: 1px dashed #98a4b7; border-radius: 8px; background: transparent; cursor: crosshair; }
+.photo-crop-target img { display: block; width: 100%; max-height: 300px; object-fit: contain; pointer-events: none; }
+.photo-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.photo-choice { display: grid; justify-items: start; gap: 6px; width: min(100%, 160px); }
+.photo-choice img { width: 120px; height: 120px; border-radius: 8px; object-fit: cover; }
 .calculated-relatives { display: grid; gap: 8px; margin: 16px 0; }
 .calculated-relatives h3, .calculated-relatives p { margin: 0; }
 .calculated-relatives > p { color: #536176; font-size: .9rem; }
@@ -185,6 +192,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .calculated-relatives > p { color: #bbc6d8; }
   .calculated-relatives li { border-color: #39465a; }
   .person-details-form { border-color: #39465a; }
+  .photo-editor > p { color: #bbc6d8; }
   .relationship-editor { border-color: #39465a; }
   .relationship-editor > p { color: #bbc6d8; }
   .inline-form { border-color: #39465a; }

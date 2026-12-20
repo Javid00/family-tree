@@ -5,6 +5,9 @@ export function validatePerson(person: Partial<Person>): string | null {
   if (!person.name || person.name.trim().length < 1 || person.name.trim().length > 100) {
     return 'Name must be 1–100 characters.';
   }
+  if (person.firstName !== undefined && !person.firstName.trim()) return 'First name is required.';
+  if (person.firstName && person.firstName.trim().length > 100) return 'First name must be at most 100 characters.';
+  if (person.lastName && person.lastName.trim().length > 100) return 'Last name must be at most 100 characters.';
   const isoDate = /^\d{4}-\d{2}-\d{2}$/;
   if (person.birthDate && !isoDate.test(person.birthDate)) return 'Birth date must use YYYY-MM-DD.';
   if (person.deathDate && !isoDate.test(person.deathDate)) return 'Death date must use YYYY-MM-DD.';
@@ -20,7 +23,7 @@ export function validatePerson(person: Partial<Person>): string | null {
   return null;
 }
 
-export async function validatePhoto(file: File): Promise<string | null> {
+export async function validatePhoto(file: Blob): Promise<string | null> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     return 'Only JPEG, PNG, or WebP photos are allowed.';
   }
@@ -37,7 +40,7 @@ export async function validatePhoto(file: File): Promise<string | null> {
 export async function fetchPeople(treeId: string, onError?: (message: string) => void): Promise<Person[]> {
   const { data, error } = await supabase
     .from('people')
-    .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+    .select('id,name,first_name,last_name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
     .eq('tree_id', treeId);
   if (error) throw new Error(error.message);
   if (!data) return [];
@@ -57,6 +60,8 @@ export async function fetchPeople(treeId: string, onError?: (message: string) =>
     return {
       id: row.id,
       name: row.name,
+      firstName: row.first_name ?? undefined,
+      lastName: row.last_name ?? undefined,
       birthDate: row.birth_date ?? undefined,
       deathDate: row.death_date ?? undefined,
       city: row.city ?? undefined,
@@ -96,7 +101,11 @@ export function subscribePeople(treeId: string, callback: (people: Person[]) => 
 }
 
 export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds'>): Promise<Person> {
-  const validation = validatePerson({ ...input, parentIds: [], partnerIds: [] });
+  const [fallbackFirstName, ...fallbackLastName] = input.name.trim().split(/\s+/);
+  const firstName = input.firstName?.trim() ?? fallbackFirstName;
+  const lastName = input.lastName?.trim() ?? fallbackLastName.join(' ');
+  const name = [firstName, lastName].filter(Boolean).join(' ');
+  const validation = validatePerson({ ...input, name, firstName, lastName, parentIds: [], partnerIds: [] });
   if (validation) throw new Error(validation);
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error('Sign in is required.');
@@ -105,7 +114,9 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
     .from('people')
     .insert({
       tree_id: treeId,
-      name: input.name.trim(),
+      name,
+      first_name: firstName,
+      last_name: lastName,
       birth_date: input.birthDate || null,
       death_date: input.deathDate || null,
       city: input.city?.trim() || null,
@@ -117,12 +128,14 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
       partner_ids: [],
       created_by: userData.user.id,
     })
-    .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+    .select('id,name,first_name,last_name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
     .single();
   if (error || !data) throw new Error(error?.message || 'Unable to create person.');
   return {
     id: data.id,
     name: data.name,
+    firstName: data.first_name ?? undefined,
+    lastName: data.last_name ?? undefined,
     birthDate: data.birth_date ?? undefined,
     deathDate: data.death_date ?? undefined,
     city: data.city ?? undefined,
@@ -140,7 +153,7 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
 export async function updatePersonDetails(
   treeId: string,
   personId: string,
-  input: Pick<Person, 'name' | 'birthDate' | 'deathDate' | 'city' | 'country'>,
+  input: Pick<Person, 'name' | 'firstName' | 'lastName' | 'birthDate' | 'deathDate' | 'city' | 'country' | 'gender' | 'notes'>,
 ): Promise<void> {
   const validation = validatePerson({ ...input, parentIds: [], partnerIds: [] });
   if (validation) throw new Error(validation);
@@ -148,22 +161,28 @@ export async function updatePersonDetails(
   const { error } = await supabase
     .from('people')
     .update({
+      name: input.name.trim(),
+      first_name: input.firstName?.trim() ?? '',
+      last_name: input.lastName?.trim() ?? '',
       birth_date: input.birthDate || null,
       death_date: input.deathDate || null,
       city: input.city?.trim() || null,
       country: input.country?.trim() || null,
+      gender: input.gender || null,
+      notes: input.notes?.trim() || null,
     })
     .eq('id', personId)
     .eq('tree_id', treeId);
   if (error) throw new Error(error.message);
 }
 
-export async function uploadPhoto(treeId: string, personId: string, file: File): Promise<string> {
+export async function uploadPhoto(treeId: string, personId: string, file: Blob): Promise<string> {
   const error = await validatePhoto(file);
   if (error) throw new Error(error);
-  const path = `${treeId}/${personId}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const contentType = file.type || 'image/jpeg';
+  const path = `${treeId}/${personId}.${contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg'}`;
   const { error: uploadError } = await supabase.storage.from('photos').upload(path, file, {
-    contentType: file.type,
+    contentType,
     upsert: true,
   });
   if (uploadError) throw new Error(uploadError.message);
