@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Person } from '../types';
-import { getRelatives, validateParentLink } from '../lib/relationships';
+import { getCalculatedRelationships, validateParentLink } from '../lib/relationships';
 import { validatePerson, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,7 +13,6 @@ type Props = {
   onClose: () => void;
 };
 
-type RelKey = 'parents' | 'children' | 'siblings' | 'partners' | 'grandparents' | 'grandchildren' | 'auntsUncles' | 'niecesNephews' | 'cousins' | 'inLaws';
 type DirectRelationship = {
   id: string;
   kind: 'parent' | 'partner';
@@ -27,7 +26,6 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const { user, admin } = useAuth();
   const canManagePerson = person.createdBy === user?.id || admin || canManageTree;
   const map = Object.fromEntries(people.map((item) => [item.id, item]));
-  const relatives = getRelatives(map, person.id);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [kind, setKind] = useState<'parent' | 'child' | 'partner'>('partner');
@@ -188,13 +186,6 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     }
   }
 
-  const derivedLabels: Record<RelKey, string> = {
-    parents: 'Parents', children: 'Children', siblings: 'Siblings', partners: 'Partners',
-    grandparents: 'Grandparents (derived)', grandchildren: 'Grandchildren (derived)',
-    auntsUncles: 'Aunts / uncles (derived)', niecesNephews: 'Nieces / nephews (derived)',
-    cousins: 'Cousins (derived)', inLaws: 'In-laws (derived)',
-  };
-  const relKeys: RelKey[] = ['parents', 'children', 'siblings', 'partners', 'grandparents', 'grandchildren', 'auntsUncles', 'niecesNephews', 'cousins', 'inLaws'];
   const directRelationships: DirectRelationship[] = [
     ...person.parentIds.flatMap((id): DirectRelationship[] => {
       const relative = map[id];
@@ -230,6 +221,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       }] : [];
     }),
   ];
+  const calculatedRelationships = getCalculatedRelationships(map, person.id);
 
   return (
     <aside className="person-panel" aria-label={`Details for ${person.name}`}>
@@ -292,14 +284,20 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
         </label>
       )}
 
-      <div className="relative-list">
-        {relKeys.map((key) => (
-          <div key={key}>
-            <strong>{derivedLabels[key]}</strong>
-            <span>{relatives[key].length ? relatives[key].map((relative) => relative.name).join(', ') : 'None'}</span>
-          </div>
-        ))}
-      </div>
+      <section className="calculated-relatives" aria-label="Calculated family relationships">
+        <h3>Calculated family relationships</h3>
+        <p>Based on parent links and recorded partner links (assumed current).</p>
+        {calculatedRelationships.length ? (
+          <ul>
+            {calculatedRelationships.map(({ person: relative, relationship }) => (
+              <li key={relative.id}>
+                <span>{relative.name}</span>
+                <small>{relationship}</small>
+              </li>
+            ))}
+          </ul>
+        ) : <p>No connected family relationships are recorded.</p>}
+      </section>
 
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>

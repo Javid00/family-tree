@@ -104,8 +104,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .person-details-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .notes { white-space: pre-wrap; }
 .upload-label { margin: 12px 0; }
-.relative-list { display: grid; gap: 8px; margin: 16px 0; }
-.relative-list div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; border-bottom: 1px solid #edf0f5; padding-bottom: 8px; }
+.calculated-relatives { display: grid; gap: 8px; margin: 16px 0; }
+.calculated-relatives h3, .calculated-relatives p { margin: 0; }
+.calculated-relatives > p { color: #536176; font-size: .9rem; }
+.calculated-relatives ul { display: grid; gap: 6px; max-height: 280px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.calculated-relatives li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; border-bottom: 1px solid #edf0f5; padding: 6px 0; }
+.calculated-relatives li small { text-align: right; }
 .relationship-editor { margin: 16px 0; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; }
 .relationship-editor h3 { margin: 0 0 8px; }
 .relationship-editor ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -148,7 +152,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .workspace { min-height: 0; grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
   .tree-canvas { height: 55vh; min-height: 320px; }
   .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
-  .relative-list div { grid-template-columns: 1fr; }
+  .calculated-relatives li { grid-template-columns: 1fr; }
   .relationship-editor li { align-items: flex-start; }
   .access-page { padding: 12px; }
   .family-welcome { grid-template-columns: 1fr; gap: 0; padding: 22px 22px 0; }
@@ -178,7 +182,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .panel-avatar, .node-avatar { background: #354766; color: #eef3ff; }
   .person-node.selected { border-color: #77a7ff; }
   .search-results button:hover { background: #29374b; }
-  .relative-list div { border-color: #39465a; }
+  .calculated-relatives > p { color: #bbc6d8; }
+  .calculated-relatives li { border-color: #39465a; }
   .person-details-form { border-color: #39465a; }
   .relationship-editor { border-color: #39465a; }
   .relationship-editor > p { color: #bbc6d8; }

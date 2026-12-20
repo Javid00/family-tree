@@ -101,6 +101,198 @@ export function getRelatives(map: PeopleMap, id: string) {
   return { parents, children, siblings, partners, grandparents, grandchildren, auntsUncles, niecesNephews, cousins, inLaws };
 }
 
+function ordinal(value: number): string {
+  const word = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'][value];
+  if (word) return word;
+  const remainder = value % 100;
+  const suffix = remainder >= 11 && remainder <= 13 ? 'th'
+    : value % 10 === 1 ? 'st'
+      : value % 10 === 2 ? 'nd'
+        : value % 10 === 3 ? 'rd' : 'th';
+  return `${value}${suffix}`;
+}
+
+function generationName(depth: number, ancestor: boolean): string {
+  if (depth <= 1) return ancestor ? 'Parent' : 'Child';
+  if (depth === 2) return ancestor ? 'Grandparent' : 'Grandchild';
+  return `${'Great-'.repeat(depth - 2)}grand${ancestor ? 'parent' : 'child'}`;
+}
+
+function cousinLabel(fromDepth: number, toDepth: number, target: Person): string {
+  if (Math.min(fromDepth, toDepth) === 1) {
+    if (toDepth < fromDepth) {
+      const greats = fromDepth - 2;
+      const role = target.gender === 'female' ? 'Aunt' : target.gender === 'male' ? 'Uncle' : 'Aunt/uncle';
+      return `${'Great-'.repeat(greats)}${role}`;
+    }
+    const greats = toDepth - 2;
+    const role = target.gender === 'female' ? 'Niece' : target.gender === 'male' ? 'Nephew' : 'Niece/nephew';
+    return `${'Great-'.repeat(greats)}${role}`;
+  }
+
+  const degree = Math.min(fromDepth, toDepth) - 1;
+  const removed = Math.abs(fromDepth - toDepth);
+  const removal = removed === 1 ? 'once' : removed === 2 ? 'twice' : `${removed} times`;
+  return `${ordinal(degree)} cousin${removed ? ` ${removal} removed` : ''}`;
+}
+
+function createRelationshipResolver(map: PeopleMap): (fromId: string, toId: string) => string | null {
+  const ancestorCache = new Map<string, Map<string, number>>();
+  const childCache = new Map<string, Person[]>();
+  const partnerCache = new Map<string, Person[]>();
+  const siblingCache = new Map<string, Person[]>();
+
+  function ancestorsOf(id: string): Map<string, number> {
+    const cached = ancestorCache.get(id);
+    if (cached) return cached;
+
+    const distances = new Map<string, number>([[id, 0]]);
+    const queue = [id];
+    for (let index = 0; index < queue.length; index++) {
+      const currentId = queue[index];
+      const nextDistance = (distances.get(currentId) ?? 0) + 1;
+      for (const parentId of map[currentId]?.parentIds ?? []) {
+        if (!map[parentId]) continue;
+        const previous = distances.get(parentId);
+        if (previous !== undefined && previous <= nextDistance) continue;
+        distances.set(parentId, nextDistance);
+        queue.push(parentId);
+      }
+    }
+    ancestorCache.set(id, distances);
+    return distances;
+  }
+
+  function children(id: string): Person[] {
+    if (!childCache.has(id)) childCache.set(id, childrenOf(map, id));
+    return childCache.get(id) ?? [];
+  }
+
+  function partners(id: string): Person[] {
+    if (!partnerCache.has(id)) partnerCache.set(id, partnersOf(map, id));
+    return partnerCache.get(id) ?? [];
+  }
+
+  function siblings(id: string): Person[] {
+    if (!siblingCache.has(id)) siblingCache.set(id, siblingsOf(map, id));
+    return siblingCache.get(id) ?? [];
+  }
+
+  function bloodRelationship(fromId: string, toId: string): string | null {
+    const from = map[fromId];
+    const to = map[toId];
+    if (!from || !to || fromId === toId) return null;
+
+    if (from.parentIds.includes(toId)) return 'Parent';
+    if (to.parentIds.includes(fromId)) return 'Child';
+
+    const sharedParents = dedupeIds(from.parentIds)
+      .filter((parentId) => to.parentIds.includes(parentId) && Boolean(map[parentId]));
+    if (sharedParents.length) return sharedParents.length === 1 ? 'Half-sibling' : 'Sibling';
+
+    const fromAncestors = ancestorsOf(fromId);
+    const toAncestors = ancestorsOf(toId);
+    const targetIsAncestor = fromAncestors.get(toId);
+    if (targetIsAncestor !== undefined && targetIsAncestor > 0) {
+      return generationName(targetIsAncestor, true);
+    }
+    const targetIsDescendant = toAncestors.get(fromId);
+    if (targetIsDescendant !== undefined && targetIsDescendant > 0) {
+      return generationName(targetIsDescendant, false);
+    }
+
+    const commonAncestors = [...fromAncestors.entries()]
+      .filter(([ancestorId]) => ancestorId !== fromId && ancestorId !== toId && toAncestors.has(ancestorId))
+      .sort(([leftId, leftDepth], [rightId, rightDepth]) => {
+        const leftOtherDepth = toAncestors.get(leftId) ?? 0;
+        const rightOtherDepth = toAncestors.get(rightId) ?? 0;
+        return leftDepth + leftOtherDepth - rightDepth - rightOtherDepth
+          || Math.max(leftDepth, leftOtherDepth) - Math.max(rightDepth, rightOtherDepth);
+      });
+
+    if (!commonAncestors.length) return null;
+    const [ancestorId, fromDepth] = commonAncestors[0];
+    const toDepth = toAncestors.get(ancestorId);
+    if (toDepth === undefined) return null;
+    return cousinLabel(fromDepth, toDepth, to);
+  }
+
+  function stepRelationship(fromId: string, toId: string): string | null {
+    const from = map[fromId];
+    if (!from || !map[toId]) return null;
+    const ownSiblingIds = new Set(siblings(fromId).map((person) => person.id));
+    const stepSiblingIds = new Set<string>();
+
+    for (const parent of parentsOf(map, fromId)) {
+      for (const stepParent of partners(parent.id)) {
+        if (stepParent.id === toId) return 'Step-parent';
+        if (siblings(stepParent.id).some((person) => person.id === toId)) return 'Step-aunt/uncle';
+        for (const child of children(stepParent.id)) {
+          if (ownSiblingIds.has(child.id)) continue;
+          stepSiblingIds.add(child.id);
+          if (child.id === toId) return 'Step-sibling';
+        }
+        const distance = ancestorsOf(stepParent.id).get(toId);
+        if (distance !== undefined && distance > 0) {
+          return `Step-${generationName(distance + 1, true).toLowerCase()}`;
+        }
+      }
+    }
+    if ([...stepSiblingIds].some((siblingId) => children(siblingId).some((person) => person.id === toId))) {
+      return 'Step-niece/nephew';
+    }
+
+    for (const partner of partners(fromId)) {
+      const distance = ancestorsOf(toId).get(partner.id);
+      if (distance !== undefined && distance > 0) {
+        return `Step-${generationName(distance, false).toLowerCase()}`;
+      }
+    }
+
+    return null;
+  }
+
+  function inLawRelationship(fromId: string, toId: string): string | null {
+    function label(relationship: string): string {
+      return relationship.toLowerCase().includes('cousin')
+        ? `${relationship} by marriage`
+        : `${relationship}-in-law`;
+    }
+
+    for (const partner of partners(fromId)) {
+      const relationship = bloodRelationship(partner.id, toId);
+      if (relationship) return label(relationship);
+    }
+    for (const partner of partners(toId)) {
+      const relationship = bloodRelationship(fromId, partner.id);
+      if (relationship) return label(relationship);
+    }
+    return null;
+  }
+
+  return (fromId, toId) => {
+    const blood = bloodRelationship(fromId, toId);
+    if (blood) return blood;
+    if (partners(fromId).some((partner) => partner.id === toId)) return 'Partner';
+    return stepRelationship(fromId, toId) ?? inLawRelationship(fromId, toId);
+  };
+}
+
+export function getRelationshipLabel(map: PeopleMap, fromId: string, toId: string): string | null {
+  return createRelationshipResolver(map)(fromId, toId);
+}
+
+export function getCalculatedRelationships(map: PeopleMap, fromId: string): Array<{ person: Person; relationship: string }> {
+  const resolve = createRelationshipResolver(map);
+  return Object.values(map)
+    .flatMap((person) => {
+      if (person.id === fromId) return [];
+      const relationship = resolve(fromId, person.id);
+      return relationship ? [{ person, relationship }] : [];
+    })
+    .sort((a, b) => a.relationship.localeCompare(b.relationship) || a.person.name.localeCompare(b.person.name));
+}
+
 export function validateParentLink(map: PeopleMap, parentId: string, childId: string): string | null {
   if (parentId === childId) return 'A person cannot be their own parent.';
   const parent = map[parentId];
