@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import ReactFlow, {
-  Background, Controls, MarkerType, useNodesInitialized,
+  Background, Controls, MarkerType, ReactFlowProvider, useNodesInitialized,
   type Edge, type Node, type ReactFlowInstance,
 } from 'reactflow';
 import dagre from 'dagre';
@@ -16,6 +16,14 @@ type Props = {
 };
 
 export function TreeView({ people, selectedId, onSelect, centerRequest }: Props) {
+  return (
+    <ReactFlowProvider>
+      <TreeViewContent people={people} selectedId={selectedId} onSelect={onSelect} centerRequest={centerRequest} />
+    </ReactFlowProvider>
+  );
+}
+
+function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props) {
   const [instance, setInstance] = useState<ReactFlowInstance | null>(null);
   const nodesInitialized = useNodesInitialized();
 
