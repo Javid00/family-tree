@@ -47,7 +47,19 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
           const key = `parent-${parentId}-${person.id}`;
           if (!edgeIds.has(key)) {
             edgeIds.add(key);
-            edges.push({ id: key, source: parentId, target: person.id, type: 'smoothstep', markerEnd: { type: MarkerType.ArrowClosed } });
+            edges.push({
+              id: key,
+              source: parentId,
+              target: person.id,
+              type: 'smoothstep',
+              label: 'Parent → child',
+              labelStyle: { fill: '#385644', fontSize: 12, fontWeight: 700 },
+              labelBgStyle: { fill: '#f5f8f2', fillOpacity: 0.96 },
+              labelBgPadding: [6, 4],
+              labelBgBorderRadius: 4,
+              style: { stroke: '#4f7055', strokeWidth: 3 },
+              markerEnd: { type: MarkerType.ArrowClosed, color: '#4f7055' },
+            });
             graph.setEdge(parentId, person.id);
           }
         }
@@ -56,7 +68,18 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
         if (people.some((p) => p.id === partnerId) && person.id < partnerId) {
           const key = `partner-${person.id}-${partnerId}`;
           edgeIds.add(key);
-          edges.push({ id: key, source: person.id, target: partnerId, type: 'straight', style: { strokeDasharray: '7 7' } });
+          edges.push({
+            id: key,
+            source: person.id,
+            target: partnerId,
+            type: 'straight',
+            label: 'Partner',
+            labelStyle: { fill: '#784a45', fontSize: 12, fontWeight: 700 },
+            labelBgStyle: { fill: '#fff7f4', fillOpacity: 0.96 },
+            labelBgPadding: [6, 4],
+            labelBgBorderRadius: 4,
+            style: { stroke: '#a96d66', strokeWidth: 3, strokeDasharray: '9 5' },
+          });
         }
       });
     });

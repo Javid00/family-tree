@@ -1,5 +1,6 @@
 :root {
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
   color: #17233c;
   background: #eef2f7;
   font-synthesis: none;
@@ -102,6 +103,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .upload-label { margin: 12px 0; }
 .relative-list { display: grid; gap: 8px; margin: 16px 0; }
 .relative-list div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; border-bottom: 1px solid #edf0f5; padding-bottom: 8px; }
+.relationship-editor { margin: 16px 0; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; }
+.relationship-editor h3 { margin: 0 0 8px; }
+.relationship-editor ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.relationship-editor li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.relationship-editor li button { min-height: 34px; padding: 5px 10px; }
+.relationship-editor > p { margin: 8px 0 0; color: #536176; font-size: .9rem; }
 .add-relative { display: grid; gap: 10px; padding-top: 8px; }
 .add-relative h3 { margin: 8px 0 0; }
 .add-relative label input[type="checkbox"] { width: 20px; min-height: 20px; display: inline-block; }
@@ -139,6 +146,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .tree-canvas { height: 55vh; min-height: 320px; }
   .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
   .relative-list div { grid-template-columns: 1fr; }
+  .relationship-editor li { align-items: flex-start; }
   .access-page { padding: 12px; }
   .family-welcome { grid-template-columns: 1fr; gap: 0; padding: 22px 22px 0; }
   .family-welcome-art { width: min(100%, 260px); margin-top: -6px; margin-bottom: -20px; }
@@ -168,6 +176,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .person-node.selected { border-color: #77a7ff; }
   .search-results button:hover { background: #29374b; }
   .relative-list div { border-color: #39465a; }
+  .relationship-editor { border-color: #39465a; }
+  .relationship-editor > p { color: #bbc6d8; }
   .inline-form { border-color: #39465a; }
   .error { background: #451d25; color: #ffdbe1; }
   .notice { background: #193425; color: #d7f5e3; }

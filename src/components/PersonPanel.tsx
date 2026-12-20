@@ -1,12 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import type { Person } from '../types';
 import { getRelatives, validateParentLink } from '../lib/relationships';
-import { validatePerson, createPerson, uploadPhoto, addLink, deletePerson } from '../lib/db';
+import { validatePerson, createPerson, uploadPhoto, addLink, removeLink, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 
 type Props = { person: Person; people: Person[]; treeId: string; canManageTree: boolean; onClose: () => void };
 
 type RelKey = 'parents' | 'children' | 'siblings' | 'partners' | 'grandparents' | 'grandchildren' | 'auntsUncles' | 'niecesNephews' | 'cousins' | 'inLaws';
+type DirectRelationship = {
+  id: string;
+  kind: 'parent' | 'partner';
+  a: string;
+  b: string;
+  role: 'Parent' | 'Child' | 'Partner';
+  otherName: string;
+};
 
 export function PersonPanel({ person, people, treeId, canManageTree, onClose }: Props) {
   const { user, admin } = useAuth();
@@ -21,6 +29,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [deathDate, setDeathDate] = useState('');
+  const [removingRelationship, setRemovingRelationship] = useState<string | null>(null);
 
   function initials() {
     return person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
@@ -95,6 +104,27 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
     }
   }
 
+  async function handleRemoveRelationship(relationship: DirectRelationship) {
+    const description = `${relationship.role.toLowerCase()} relationship with ${relationship.otherName}`;
+    if (!window.confirm(`Remove the ${description}?`)) return;
+    setError('');
+    setMessage('');
+    setRemovingRelationship(relationship.id);
+    try {
+      await removeLink({
+        treeId,
+        kind: relationship.kind,
+        a: relationship.a,
+        b: relationship.b,
+      });
+      setMessage('Relationship removed.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to remove relationship.');
+    } finally {
+      setRemovingRelationship(null);
+    }
+  }
+
   async function handleDelete() {
     if (!window.confirm(`Delete ${person.name}?`)) return;
     setError('');
@@ -113,6 +143,41 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
     cousins: 'Cousins (derived)', inLaws: 'In-laws (derived)',
   };
   const relKeys: RelKey[] = ['parents', 'children', 'siblings', 'partners', 'grandparents', 'grandchildren', 'auntsUncles', 'niecesNephews', 'cousins', 'inLaws'];
+  const directRelationships: DirectRelationship[] = [
+    ...person.parentIds.flatMap((id): DirectRelationship[] => {
+      const relative = map[id];
+      return relative ? [{
+        id: `parent-${id}`,
+        kind: 'parent',
+        a: id,
+        b: person.id,
+        role: 'Parent',
+        otherName: relative.name,
+      }] : [];
+    }),
+    ...people.filter((item) => item.parentIds.includes(person.id)).map((child): DirectRelationship => ({
+      id: `child-${child.id}`,
+      kind: 'parent',
+      a: person.id,
+      b: child.id,
+      role: 'Child',
+      otherName: child.name,
+    })),
+    ...Array.from(new Set([
+      ...person.partnerIds,
+      ...people.filter((item) => item.partnerIds.includes(person.id)).map((item) => item.id),
+    ])).flatMap((id): DirectRelationship[] => {
+      const relative = map[id];
+      return relative ? [{
+        id: `partner-${id}`,
+        kind: 'partner',
+        a: person.id,
+        b: id,
+        role: 'Partner',
+        otherName: relative.name,
+      }] : [];
+    }),
+  ];
 
   return (
     <aside className="person-panel" aria-label={`Details for ${person.name}`}>
@@ -131,6 +196,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
         {person.gender && <><dt>Gender</dt><dd>{person.gender}</dd></>}
       </dl>
       {person.notes && <p className="notes">{person.notes}</p>}
+      {error && <div role="alert" className="error">{error}</div>}
+      {message && <div role="status" className="notice">{message}</div>}
       {canManagePerson && (
         <label className="upload-label">Upload photo
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
@@ -145,6 +212,25 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
           </div>
         ))}
       </div>
+
+      <section className="relationship-editor" aria-label="Edit relationships">
+        <h3>Direct relationships</h3>
+        {directRelationships.length ? (
+          <ul>
+            {directRelationships.map((relationship) => (
+              <li key={relationship.id}>
+                <span><strong>{relationship.role}</strong>: {relationship.otherName}</span>
+                <button
+                  type="button"
+                  disabled={removingRelationship !== null}
+                  onClick={() => void handleRemoveRelationship(relationship)}
+                >{removingRelationship === relationship.id ? 'Removing…' : 'Remove'}</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p>No direct relationships yet.</p>}
+        <p>To change a relationship type, remove it here and add the correct relationship below.</p>
+      </section>
 
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>
@@ -170,8 +256,6 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
             </select>
           </label>
         )}
-        {error && <div role="alert" className="error">{error}</div>}
-        {message && <div className="notice">{message}</div>}
         <button className="primary" type="submit">Add relationship</button>
       </form>
       {canManagePerson && (

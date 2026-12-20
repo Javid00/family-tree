@@ -7,7 +7,23 @@ const person: Person = {
   id: 'person-1',
   name: 'Alex Family',
   parentIds: [],
+  partnerIds: ['person-3'],
+  createdBy: 'user-1',
+};
+
+const child: Person = {
+  id: 'person-2',
+  name: 'Jamie Family',
+  parentIds: ['person-1'],
   partnerIds: [],
+  createdBy: 'user-1',
+};
+
+const partner: Person = {
+  id: 'person-3',
+  name: 'Taylor Family',
+  parentIds: [],
+  partnerIds: ['person-1'],
   createdBy: 'user-1',
 };
 
@@ -26,7 +42,7 @@ describe('TreeView', () => {
 
     render(
       <TreeView
-        people={[person]}
+        people={[person, child, partner]}
         selectedId={null}
         onSelect={vi.fn()}
         centerRequest={null}
@@ -34,5 +50,7 @@ describe('TreeView', () => {
     );
 
     expect(screen.getByLabelText('Interactive family tree')).toBeTruthy();
+    expect(screen.getByText('Parent → child')).toBeTruthy();
+    expect(screen.getByText('Partner')).toBeTruthy();
   });
 });

@@ -150,6 +150,16 @@ export async function addLink(input: { treeId: string; kind: 'parent' | 'partner
   if (error) throw new Error(error.message);
 }
 
+export async function removeLink(input: { treeId: string; kind: 'parent' | 'partner'; a: string; b: string }): Promise<void> {
+  const { error } = await supabase.rpc('remove_link', {
+    p_tree_id: input.treeId,
+    p_kind: input.kind,
+    p_a: input.a,
+    p_b: input.b,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function deletePerson(input: { treeId: string; id: string }): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-person', { body: input });
   if (error) throw new Error(error.message);
