@@ -31,7 +31,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   const { nodes, edges } = useMemo(() => {
     const graph = new dagre.graphlib.Graph();
     graph.setDefaultEdgeLabel(() => ({}));
-    graph.setGraph({ rankdir: 'TB', ranksep: 100, nodesep: 60 });
+    graph.setGraph({ rankdir: 'TB', ranksep: 82, nodesep: 42 });
     const nodes: Node[] = people.map((person) => ({
       id: person.id,
       type: 'person',
@@ -39,7 +39,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
       draggable: false,
       data: { person, selected: person.id === selectedId },
     }));
-    nodes.forEach((node) => graph.setNode(node.id, { width: 180, height: 140 }));
+    nodes.forEach((node) => graph.setNode(node.id, { width: 156, height: 124 }));
     const edges: Edge[] = [];
     const edgeIds = new Set<string>();
     const directPairs = new Set<string>();
@@ -56,7 +56,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
               target: person.id,
               type: 'smoothstep',
               label: 'Parent → child',
-              labelStyle: { fill: '#385644', fontSize: 12, fontWeight: 700 },
+              labelStyle: { fill: '#385644', fontSize: 11, fontWeight: 700 },
               labelBgStyle: { fill: '#f5f8f2', fillOpacity: 0.96 },
               labelBgPadding: [6, 4],
               labelBgBorderRadius: 4,
@@ -78,7 +78,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
             target: partnerId,
             type: 'straight',
             label: 'Partner',
-            labelStyle: { fill: '#784a45', fontSize: 12, fontWeight: 700 },
+            labelStyle: { fill: '#784a45', fontSize: 11, fontWeight: 700 },
             labelBgStyle: { fill: '#fff7f4', fillOpacity: 0.96 },
             labelBgPadding: [6, 4],
             labelBgBorderRadius: 4,
@@ -110,7 +110,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
     dagre.layout(graph);
     nodes.forEach((node) => {
       const layout = graph.node(node.id);
-      node.position = { x: layout.x - 90, y: layout.y - 70 };
+      node.position = { x: layout.x - 78, y: layout.y - 62 };
     });
     return { nodes, edges };
   }, [people, selectedId]);
@@ -119,7 +119,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
     if (instance && centerRequest && nodesInitialized) {
       const node = nodes.find((item) => item.id === centerRequest.id);
       if (node) {
-        instance.setCenter(node.position.x + 90, node.position.y + 70, { zoom: 1.2, duration: 500 });
+        instance.setCenter(node.position.x + 78, node.position.y + 62, { zoom: 1.2, duration: 500 });
       }
     }
   }, [centerRequest, instance, nodes, nodesInitialized]);
