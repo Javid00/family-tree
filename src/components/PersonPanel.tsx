@@ -4,7 +4,14 @@ import { getRelatives, validateParentLink } from '../lib/relationships';
 import { validatePerson, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 
-type Props = { person: Person; people: Person[]; treeId: string; canManageTree: boolean; onClose: () => void };
+type Props = {
+  person: Person;
+  people: Person[];
+  treeId: string;
+  canManageTree: boolean;
+  onPeopleChanged: () => Promise<boolean>;
+  onClose: () => void;
+};
 
 type RelKey = 'parents' | 'children' | 'siblings' | 'partners' | 'grandparents' | 'grandchildren' | 'auntsUncles' | 'niecesNephews' | 'cousins' | 'inLaws';
 type DirectRelationship = {
@@ -16,7 +23,7 @@ type DirectRelationship = {
   otherName: string;
 };
 
-export function PersonPanel({ person, people, treeId, canManageTree, onClose }: Props) {
+export function PersonPanel({ person, people, treeId, canManageTree, onPeopleChanged, onClose }: Props) {
   const { user, admin } = useAuth();
   const canManagePerson = person.createdBy === user?.id || admin || canManageTree;
   const map = Object.fromEntries(people.map((item) => [item.id, item]));
@@ -79,8 +86,9 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
         city: detailsCity,
         country: detailsCountry,
       });
+      const refreshed = await onPeopleChanged();
       setEditingDetails(false);
-      setMessage('Person details updated.');
+      setMessage(refreshed ? 'Person details updated.' : 'Details saved, but the tree could not be refreshed.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to update person details.');
     } finally {
@@ -129,7 +137,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
         }
         await addLink({ treeId, kind: 'partner', a: person.id, b: otherId });
       }
-      setMessage('Relationship added.');
+      const refreshed = await onPeopleChanged();
+      setMessage(refreshed ? 'Relationship added.' : 'Relationship added, but the tree could not be refreshed.');
       setName('');
       setBirthDate('');
       setDeathDate('');
@@ -159,7 +168,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
         a: relationship.a,
         b: relationship.b,
       });
-      setMessage('Relationship removed.');
+      const refreshed = await onPeopleChanged();
+      setMessage(refreshed ? 'Relationship removed.' : 'Relationship removed, but the tree could not be refreshed.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to remove relationship.');
     } finally {

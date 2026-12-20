@@ -6,6 +6,10 @@ import type { Person } from '../types';
 const person: Person = {
   id: 'person-1',
   name: 'Alex Family',
+  birthDate: '1980-04-03',
+  deathDate: '2020-06-07',
+  city: 'London',
+  country: 'United Kingdom',
   parentIds: [],
   partnerIds: ['person-3'],
   createdBy: 'user-1',
@@ -14,6 +18,7 @@ const person: Person = {
 const child: Person = {
   id: 'person-2',
   name: 'Jamie Family',
+  birthDate: '2005-09-10',
   parentIds: ['person-1'],
   partnerIds: [],
   createdBy: 'user-1',
@@ -52,5 +57,8 @@ describe('TreeView', () => {
     expect(screen.getByLabelText('Interactive family tree')).toBeTruthy();
     expect(screen.getByText('Parent → child')).toBeTruthy();
     expect(screen.getByText('Partner')).toBeTruthy();
+    expect(screen.getByText('1980–2020')).toBeTruthy();
+    expect(screen.getByText('2005–')).toBeTruthy();
+    expect(screen.getByText('London, United Kingdom')).toBeTruthy();
   });
 });

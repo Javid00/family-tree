@@ -34,50 +34,54 @@ export async function validatePhoto(file: File): Promise<string | null> {
   return null;
 }
 
+export async function fetchPeople(treeId: string, onError?: (message: string) => void): Promise<Person[]> {
+  const { data, error } = await supabase
+    .from('people')
+    .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
+    .eq('tree_id', treeId);
+  if (error) throw new Error(error.message);
+  if (!data) return [];
+  return Promise.all(data.map(async (row) => {
+    let photoURL = row.photo_url ?? undefined;
+    if (photoURL && !photoURL.startsWith('http')) {
+      const { data: signed, error: signedError } = await supabase.storage
+        .from('photos')
+        .createSignedUrl(photoURL, 60 * 60);
+      if (signedError) {
+        onError?.(signedError.message);
+        photoURL = undefined;
+      } else {
+        photoURL = signed.signedUrl;
+      }
+    }
+    return {
+      id: row.id,
+      name: row.name,
+      birthDate: row.birth_date ?? undefined,
+      deathDate: row.death_date ?? undefined,
+      city: row.city ?? undefined,
+      country: row.country ?? undefined,
+      gender: row.gender ?? undefined,
+      photoURL,
+      notes: row.notes ?? undefined,
+      parentIds: row.parent_ids ?? [],
+      partnerIds: row.partner_ids ?? [],
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+    };
+  }));
+}
+
 export function subscribePeople(treeId: string, callback: (people: Person[]) => void, onError?: (message: string) => void): () => void {
   let active = true;
 
   async function load() {
-    const { data, error } = await supabase
-      .from('people')
-      .select('id,name,birth_date,death_date,city,country,gender,photo_url,notes,parent_ids,partner_ids,created_by,created_at')
-      .eq('tree_id', treeId);
-    if (error) {
-      onError?.(error.message);
-      return;
+    try {
+      const people = await fetchPeople(treeId, onError);
+      if (active) callback(people);
+    } catch (caught) {
+      if (active) onError?.(caught instanceof Error ? caught.message : 'Unable to load people.');
     }
-    if (!data) return;
-    if (!active) return;
-    const mapped = await Promise.all(data.map(async (row) => {
-      let photoURL = row.photo_url ?? undefined;
-      if (photoURL && !photoURL.startsWith('http')) {
-        const { data: signed, error: signedError } = await supabase.storage
-          .from('photos')
-          .createSignedUrl(photoURL, 60 * 60);
-        if (signedError) {
-          onError?.(signedError.message);
-          photoURL = undefined;
-        } else {
-          photoURL = signed.signedUrl;
-        }
-      }
-      return {
-        id: row.id,
-        name: row.name,
-        birthDate: row.birth_date ?? undefined,
-        deathDate: row.death_date ?? undefined,
-        city: row.city ?? undefined,
-        country: row.country ?? undefined,
-        gender: row.gender ?? undefined,
-        photoURL,
-        notes: row.notes ?? undefined,
-        parentIds: row.parent_ids ?? [],
-        partnerIds: row.partner_ids ?? [],
-        createdBy: row.created_by,
-        createdAt: row.created_at,
-      };
-    }));
-    if (active) callback(mapped);
   }
 
   void load();

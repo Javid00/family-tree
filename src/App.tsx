@@ -9,7 +9,7 @@ import { SearchBox } from './components/SearchBox';
 import { TreeView } from './components/TreeView';
 import { FamilyTreeIllustration } from './components/FamilyTreeIllustration';
 import { PersonPanel } from './components/PersonPanel';
-import { createPerson, subscribePeople, validatePerson } from './lib/db';
+import { createPerson, fetchPeople, subscribePeople, validatePerson } from './lib/db';
 import {
   acceptTreeInvitation, createTreeRequest, inviteTreeMember, listAvailableTrees,
   listMyCreationRequests, listMyInvitations, listMyJoinRequests, listMyTrees,
@@ -88,6 +88,18 @@ function TreePage() {
     }
     setPeopleError('');
     return subscribePeople(selectedTreeId, setPeople, setPeopleError);
+  }, [selectedTreeId]);
+
+  const refreshPeople = useCallback(async () => {
+    if (!selectedTreeId) return false;
+    setPeopleError('');
+    try {
+      setPeople(await fetchPeople(selectedTreeId, setPeopleError));
+      return true;
+    } catch (caught) {
+      setPeopleError(caught instanceof Error ? caught.message : 'Unable to refresh people.');
+      return false;
+    }
   }, [selectedTreeId]);
 
   const selected = selectedId ? people.find((person) => person.id === selectedId) ?? null : null;
@@ -353,6 +365,7 @@ function TreePage() {
                 people={people}
                 treeId={selectedTreeId}
                 canManageTree={selectedTree?.role === 'owner' || selectedTree?.role === 'admin'}
+                onPeopleChanged={refreshPeople}
                 onClose={() => setSelectedId(null)}
               />}
             </>

@@ -121,7 +121,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .node-photo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
 .node-avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #dce6f7; font-weight: 800; }
 .person-node strong { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-node small { color: #5a6678; }
+.person-node small { max-width: 164px; overflow: hidden; color: #5a6678; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
 .search { position: relative; }
 .search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

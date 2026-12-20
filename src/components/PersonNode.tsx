@@ -15,8 +15,14 @@ function years(person: Person) {
   return `${birth || '?'}–${death || ''}`;
 }
 
+function location(person: Person) {
+  return [person.city, person.country].filter(Boolean).join(', ');
+}
+
 function PersonNode({ data }: NodeProps<NodeData>) {
   const { person } = data;
+  const personYears = years(person);
+  const personLocation = location(person);
   return (
     <article className={`person-node ${data.selected ? 'selected' : ''}`} aria-label={person.name}>
       <Handle type="target" position={Position.Top} />
@@ -26,7 +32,8 @@ function PersonNode({ data }: NodeProps<NodeData>) {
         <div className="node-avatar" aria-hidden="true">{initials(person.name)}</div>
       )}
       <strong>{person.name}</strong>
-      {years(person) && <small>{years(person)}</small>}
+      {personYears && <small>{personYears}</small>}
+      {personLocation && <small className="node-location">{personLocation}</small>}
       <Handle type="source" position={Position.Bottom} />
     </article>
   );
