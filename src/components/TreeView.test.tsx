@@ -32,6 +32,14 @@ const partner: Person = {
   createdBy: 'user-1',
 };
 
+const grandchild: Person = {
+  id: 'person-4',
+  name: 'Morgan Family',
+  parentIds: ['person-2'],
+  partnerIds: [],
+  createdBy: 'user-1',
+};
+
 describe('TreeView', () => {
   afterEach(() => {
     cleanup();
@@ -60,5 +68,25 @@ describe('TreeView', () => {
     expect(screen.getByText('1980–2020')).toBeTruthy();
     expect(screen.getByText('2005–')).toBeTruthy();
     expect(screen.getByText('London, United Kingdom')).toBeTruthy();
+  });
+
+  it('shows calculated relationships as dotted, non-persisted connections for the selected person', () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+
+    render(
+      <TreeView
+        people={[person, child, partner, grandchild]}
+        selectedId="person-1"
+        onSelect={vi.fn()}
+        centerRequest={null}
+      />,
+    );
+
+    expect(screen.getByText('Grandchild')).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toContain('derived from recorded links and are not saved');
   });
 });

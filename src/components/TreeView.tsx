@@ -6,6 +6,7 @@ import ReactFlow, {
 import dagre from 'dagre';
 import 'reactflow/dist/style.css';
 import type { Person } from '../types';
+import { getCalculatedRelationships } from '../lib/relationships';
 import PersonNode from './PersonNode';
 
 type Props = {
@@ -41,6 +42,8 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
     nodes.forEach((node) => graph.setNode(node.id, { width: 180, height: 140 }));
     const edges: Edge[] = [];
     const edgeIds = new Set<string>();
+    const directPairs = new Set<string>();
+    const pairKey = (a: string, b: string) => [a, b].sort().join(':');
     people.forEach((person) => {
       person.parentIds.forEach((parentId) => {
         if (people.some((p) => p.id === parentId)) {
@@ -61,6 +64,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
               markerEnd: { type: MarkerType.ArrowClosed, color: '#4f7055' },
             });
             graph.setEdge(parentId, person.id);
+            directPairs.add(pairKey(parentId, person.id));
           }
         }
       });
@@ -80,9 +84,29 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
             labelBgBorderRadius: 4,
             style: { stroke: '#a96d66', strokeWidth: 3, strokeDasharray: '9 5' },
           });
+          directPairs.add(pairKey(person.id, partnerId));
         }
       });
     });
+    const peopleMap = Object.fromEntries(people.map((person) => [person.id, person]));
+    if (selectedId && peopleMap[selectedId]) {
+      getCalculatedRelationships(peopleMap, selectedId).forEach(({ person, relationship }) => {
+        if (directPairs.has(pairKey(selectedId, person.id))) return;
+        const key = `calculated-${selectedId}-${person.id}`;
+        edges.push({
+          id: key,
+          source: selectedId,
+          target: person.id,
+          type: 'smoothstep',
+          label: relationship,
+          labelStyle: { fill: '#465779', fontSize: 11, fontWeight: 600 },
+          labelBgStyle: { fill: '#f5f7fb', fillOpacity: 0.96 },
+          labelBgPadding: [5, 3],
+          labelBgBorderRadius: 4,
+          style: { stroke: '#8390a4', strokeWidth: 1.5, strokeDasharray: '3 5' },
+        });
+      });
+    }
     dagre.layout(graph);
     nodes.forEach((node) => {
       const layout = graph.node(node.id);
@@ -102,6 +126,11 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
 
   return (
     <div className="tree-canvas" aria-label="Interactive family tree">
+      {edges.some((edge) => edge.id.startsWith('calculated-')) && (
+        <div className="calculated-edge-legend" role="note">
+          Dotted connections show calculated relationships for the selected person; they are derived from recorded links and are not saved.
+        </div>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}

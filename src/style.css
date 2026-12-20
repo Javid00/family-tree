@@ -89,7 +89,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .access-action-row { flex-wrap: wrap; }
 .button-pair { display: flex; gap: 6px; }
 .workspace { min-height: calc(100vh - 130px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
-.tree-canvas { height: calc(100vh - 130px); min-height: 400px; background: #f7f9fc; }
+.tree-canvas { position: relative; height: calc(100vh - 130px); min-height: 400px; background: #f7f9fc; }
+.calculated-edge-legend { position: absolute; z-index: 5; top: 12px; left: 12px; max-width: min(520px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid #c9d1df; border-radius: 8px; background: rgb(255 255 255 / 94%); color: #465779; font-size: .78rem; pointer-events: none; }
 .person-panel { overflow-y: auto; min-height: 0; padding: 16px; background: white; border-left: 1px solid #d7deea; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; }
 .panel-heading h2 { margin: 0; }
@@ -193,6 +194,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .calculated-relatives li { border-color: #39465a; }
   .person-details-form { border-color: #39465a; }
   .photo-editor > p { color: #bbc6d8; }
+  .calculated-edge-legend { border-color: #4a5870; background: rgb(27 37 53 / 94%); color: #c4d2e8; }
   .relationship-editor { border-color: #39465a; }
   .relationship-editor > p { color: #bbc6d8; }
   .inline-form { border-color: #39465a; }
