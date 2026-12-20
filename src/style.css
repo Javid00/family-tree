@@ -67,6 +67,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .family-welcome h2 { margin: 0; color: #203d31; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.7rem, 3vw, 2.45rem); font-weight: 600; letter-spacing: -.025em; }
 .family-welcome p:not(.family-eyebrow) { max-width: 570px; margin: 9px 0 18px; color: #586d5e; line-height: 1.6; }
 .family-welcome-art { width: min(100%, 340px); justify-self: center; align-self: end; margin-bottom: -24px; }
+.access-activation { max-width: 1400px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto 18px; padding: 14px 18px; border-color: #dce5d6; }
+.access-activation p { margin: 4px 0 0; color: #586d5e; }
+.access-activation button { min-height: 44px; border: 1px solid #356847; border-radius: 8px; padding: 7px 14px; }
+.access-activation .primary { background: #356847 !important; border-color: #356847 !important; color: white !important; }
 .access-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; max-width: 1400px; margin: 0 auto; }
 .access-card { padding: 18px; }
 .access-card h2 { margin: 0 0 12px; }
@@ -138,6 +142,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .access-page { padding: 12px; }
   .family-welcome { grid-template-columns: 1fr; gap: 0; padding: 22px 22px 0; }
   .family-welcome-art { width: min(100%, 260px); margin-top: -6px; margin-bottom: -20px; }
+  .access-activation { align-items: stretch; flex-direction: column; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -146,8 +151,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .auth-story h2, .auth-card-heading h1, .family-welcome h2 { color: #edf5e6; }
   .auth-story > p:not(.family-eyebrow), .auth-card-heading > p:last-child, .family-welcome p:not(.family-eyebrow) { color: #c1d0c0; }
   .family-welcome { background: linear-gradient(115deg, #1d2c24 0%, #223126 100%); border-color: #3c5743; }
+  .access-activation { background: #1d2c24; border-color: #3c5743; }
+  .access-activation p { color: #c1d0c0; }
   .auth-card { border-color: #39465a; }
   .family-avatar__halo { fill: #1a2435; stroke: #1a2435; }
+  .access-activation button:not(.primary) { background: #202d40; color: #eef3ff; border-color: #64718a; }
   .card, .topbar, .person-panel, .search-results, .app-tabs { background: #1a2435; border-color: #39465a; }
   .auth-card input, .person-panel input, .person-panel select, .empty-state input, .search input,
   .tree-picker select, .inline-form input, .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button,

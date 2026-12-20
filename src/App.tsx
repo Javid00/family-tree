@@ -203,6 +203,15 @@ function TreePage() {
             </div>
             <FamilyTreeIllustration className="family-welcome-art" />
           </section>
+          {!admin && (
+            <section className="card access-activation">
+              <div>
+                <strong>Have a platform access invitation?</strong>
+                <p>Claim your invitation to activate platform permissions.</p>
+              </div>
+              <button type="button" className="primary" onClick={() => navigate('/join')}>Activate access</button>
+            </section>
+          )}
           <div className="access-grid">
             <section className="card access-card">
               <h2>Your trees</h2>

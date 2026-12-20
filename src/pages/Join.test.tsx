@@ -7,12 +7,13 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   claimMembership: vi.fn(),
   getUser: vi.fn(),
+  resend: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: mocks.useAuth }));
 vi.mock('../lib/supabase', () => ({
   getAuthRedirectUrl: vi.fn(() => 'https://example.com/'),
-  supabase: { auth: { getUser: mocks.getUser, resend: vi.fn(), signOut: vi.fn() } },
+  supabase: { auth: { getUser: mocks.getUser, resend: mocks.resend, signOut: vi.fn() } },
 }));
 vi.mock('../lib/db', () => ({ claimMembership: mocks.claimMembership }));
 
@@ -60,6 +61,28 @@ describe('JoinPage', () => {
     renderJoinPage();
 
     expect(screen.getByRole('button', { name: 'Activate access' })).toBeTruthy();
+  });
+
+  it('surfaces verification resend failures instead of reporting success', async () => {
+    mocks.useAuth.mockReturnValue({
+      user: { email: 'member@example.com', email_confirmed_at: null },
+      member: false,
+      admin: false,
+      loading: false,
+      refresh: vi.fn(),
+    });
+    mocks.resend.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new Error('Email rate limit exceeded'),
+    });
+
+    renderJoinPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Resend verification' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Email rate limit exceeded');
+    });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('shows progress and the activation failure', async () => {

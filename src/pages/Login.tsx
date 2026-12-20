@@ -5,19 +5,23 @@ import { useAuth } from '../context/AuthContext';
 import { FamilyTreeIllustration } from '../components/FamilyTreeIllustration';
 
 export function LoginPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  if (loading) return <div className="loading">Loading…</div>;
   if (user) return <Navigate to="/" replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting) return;
     setError('');
     setMessage('');
+    setSubmitting(true);
     try {
       if (mode === 'signup' && password.length < 12) {
         setError('Password must be at least 12 characters.');
@@ -30,8 +34,11 @@ export function LoginPage() {
           options: { emailRedirectTo: getAuthRedirectUrl() },
         });
         if (error) throw error;
-        if (data.user) {
-          setMessage('Account created. Check your email for a verification link.');
+        if (!data.user) throw new Error('Supabase did not return an account. Please try again.');
+        if (data.user.identities?.length === 0) {
+          setMessage('This email may already have an account. Try signing in, or request another verification email below.');
+        } else {
+          setMessage('Signup request accepted. Check your inbox and spam. If no email arrives, use Resend verification below.');
         }
         if (data.session) navigate('/');
         return;
@@ -42,8 +49,30 @@ export function LoginPage() {
       });
       if (error) throw error;
       navigate('/');
-    } catch {
-      setError('Unable to continue. Check your details and try again.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to continue. Check your details and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (submitting || !email.trim()) return;
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (error) throw error;
+      setMessage('Verification request submitted. Check your inbox and spam; email delivery is rate-limited.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to request a verification email.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -69,8 +98,15 @@ export function LoginPage() {
           <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
           <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === 'signup' ? 12 : 1} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
           {error && <div role="alert" className="error">{error}</div>}
-          {message && <div className="notice">{message}</div>}
-          <button className="primary" type="submit">{mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+          {message && <div role="status" aria-live="polite" className="notice">{message}</div>}
+          <button className="primary" type="submit" disabled={submitting}>
+            {submitting ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+          </button>
+          {mode === 'signup' && (
+            <button type="button" onClick={() => void resendVerification()} disabled={submitting || !email.trim()}>
+              Resend verification email
+            </button>
+          )}
         </form>
       </div>
     </main>

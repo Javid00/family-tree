@@ -10,21 +10,28 @@ export function JoinPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [activating, setActivating] = useState(false);
+  const [resending, setResending] = useState(false);
   if (loading) return <div className="loading">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (admin) return <Navigate to="/" replace />;
 
   async function resend() {
+    if (resending) return;
     setError('');
+    setMessage('');
+    setResending(true);
     try {
-      await supabase.auth.resend({
+      const { error: resendError } = await supabase.auth.resend({
         type: 'signup',
         email: user!.email!,
         options: { emailRedirectTo: getAuthRedirectUrl() },
       });
-      setMessage('Verification email sent.');
-    } catch {
-      setError('Unable to resend verification email.');
+      if (resendError) throw resendError;
+      setMessage('Verification request submitted. Check your inbox and spam; delivery may be rate-limited.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to resend verification email.');
+    } finally {
+      setResending(false);
     }
   }
 
@@ -64,8 +71,10 @@ export function JoinPage() {
         <p>Signed in as {user.email}</p>
         <p>Email verification: <strong>{user.email_confirmed_at ? 'verified' : 'not verified'}</strong></p>
         {error && <div role="alert" className="error">{error}</div>}
-        {message && <div className="notice">{message}</div>}
-        <button type="button" onClick={resend}>Resend verification</button>
+        {message && <div role="status" aria-live="polite" className="notice">{message}</div>}
+        <button type="button" onClick={() => void resend()} disabled={resending}>
+          {resending ? 'Sending…' : 'Resend verification'}
+        </button>
         {activating && <div role="status" aria-live="polite">Activating access…</div>}
         <button type="button" className="primary" onClick={activate} disabled={activating}>
           {activating ? 'Activating…' : 'Activate access'}
