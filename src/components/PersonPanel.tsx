@@ -233,11 +233,11 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
 
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>
-        <label>Relationship
+        <label>Relationship of {person.name} to the other person
           <select value={kind} onChange={(event) => setKind(event.target.value as 'parent' | 'child' | 'partner')}>
-            <option value="parent">Parent</option>
-            <option value="child">Child</option>
-            <option value="partner">Partner</option>
+            <option value="parent">Child of the other person</option>
+            <option value="child">Parent of the other person</option>
+            <option value="partner">Partner of the other person</option>
           </select>
         </label>
         <label><input type="checkbox" checked={newPerson} onChange={(event) => setNewPerson(event.target.checked)} /> Create a new person</label>
