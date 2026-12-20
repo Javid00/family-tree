@@ -198,23 +198,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
       {person.notes && <p className="notes">{person.notes}</p>}
       {error && <div role="alert" className="error">{error}</div>}
       {message && <div role="status" className="notice">{message}</div>}
-      {canManagePerson && (
-        <label className="upload-label">Upload photo
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
-        </label>
-      )}
-
-      <div className="relative-list">
-        {relKeys.map((key) => (
-          <div key={key}>
-            <strong>{derivedLabels[key]}</strong>
-            <span>{relatives[key].length ? relatives[key].map((relative) => relative.name).join(', ') : 'None'}</span>
-          </div>
-        ))}
-      </div>
-
       <section className="relationship-editor" aria-label="Edit relationships">
-        <h3>Direct relationships</h3>
+        <h3>Edit direct relationships</h3>
         {directRelationships.length ? (
           <ul>
             {directRelationships.map((relationship) => (
@@ -229,8 +214,22 @@ export function PersonPanel({ person, people, treeId, canManageTree, onClose }: 
             ))}
           </ul>
         ) : <p>No direct relationships yet.</p>}
-        <p>To change a relationship type, remove it here and add the correct relationship below.</p>
+        <p>To correct a relationship, remove it here, then add the correct type below.</p>
       </section>
+      {canManagePerson && (
+        <label className="upload-label">Upload photo
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void handlePhoto(event.target.files?.[0])} />
+        </label>
+      )}
+
+      <div className="relative-list">
+        {relKeys.map((key) => (
+          <div key={key}>
+            <strong>{derivedLabels[key]}</strong>
+            <span>{relatives[key].length ? relatives[key].map((relative) => relative.name).join(', ') : 'None'}</span>
+          </div>
+        ))}
+      </div>
 
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>
