@@ -106,9 +106,13 @@ function TreePage() {
 
   const selected = selectedId ? people.find((person) => person.id === selectedId) ?? null : null;
 
+  function selectPerson(id: string) {
+    setSelectedId(id);
+    setCenterRequest({ id, nonce: Date.now() });
+  }
+
   function pick(person: Person) {
-    setSelectedId(person.id);
-    setCenterRequest({ id: person.id, nonce: Date.now() });
+    selectPerson(person.id);
   }
 
   async function addFirst(event: FormEvent) {
@@ -125,7 +129,7 @@ function TreePage() {
       const person = await createPerson(selectedTreeId, { name, firstName: firstName.trim(), lastName: lastName.trim() });
       setFirstName('');
       setLastName('');
-      setSelectedId(person.id);
+      selectPerson(person.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to add person.');
     }
@@ -364,7 +368,7 @@ function TreePage() {
             </section>
           ) : (
             <>
-              <TreeView people={people} selectedId={selectedId} onSelect={setSelectedId} centerRequest={centerRequest} />
+              <TreeView people={people} selectedId={selectedId} onSelect={selectPerson} centerRequest={centerRequest} />
               {selected && <PersonPanel
                 person={selected}
                 people={people}

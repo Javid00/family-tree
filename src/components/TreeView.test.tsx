@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TreeView } from './TreeView';
 import type { Person } from '../types';
@@ -46,7 +46,7 @@ describe('TreeView', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders a populated tree within React Flow context', () => {
+  it('renders a populated tree without text labels on connections', () => {
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       unobserve() {}
@@ -63,14 +63,36 @@ describe('TreeView', () => {
     );
 
     expect(screen.getByLabelText('Interactive family tree')).toBeTruthy();
-    expect(screen.getByText('Parent → child')).toBeTruthy();
-    expect(screen.getByText('Partner')).toBeTruthy();
+    expect(screen.queryByText('Parent → child')).toBeNull();
+    expect(screen.queryByText('Partner')).toBeNull();
     expect(screen.getByText('1980–2020')).toBeTruthy();
     expect(screen.getByText('2005–')).toBeTruthy();
     expect(screen.getByText('London, United Kingdom')).toBeTruthy();
   });
 
-  it('shows calculated relationships as dotted, non-persisted connections for the selected person', () => {
+  it('lets a person be selected by clicking their node', () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    const onSelect = vi.fn();
+
+    render(
+      <TreeView
+        people={[person, child, partner]}
+        selectedId={null}
+        onSelect={onSelect}
+        centerRequest={null}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Alex Family'));
+
+    expect(onSelect).toHaveBeenCalledWith('person-1');
+  });
+
+  it('shows calculated relationships as dotted, non-persisted connections without line labels', () => {
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       unobserve() {}
@@ -86,7 +108,7 @@ describe('TreeView', () => {
       />,
     );
 
-    expect(screen.getByText('Grandchild')).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toContain('derived from recorded links and are not saved');
+    expect(screen.queryByText('Grandchild')).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('derived from recorded links; they are not saved');
   });
 });

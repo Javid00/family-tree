@@ -7,6 +7,14 @@ import dagre from 'dagre';
 import 'reactflow/dist/style.css';
 import type { Person } from '../types';
 import { getCalculatedRelationships } from '../lib/relationships';
+import {
+  GENERATION_GAP,
+  GROUP_GAP,
+  layoutFocusedPeople,
+  PARTNER_GAP,
+  PERSON_NODE_HEIGHT,
+  PERSON_NODE_WIDTH,
+} from '../lib/familyLayout';
 import PersonNode from './PersonNode';
 
 type Props = {
@@ -15,10 +23,6 @@ type Props = {
   onSelect: (id: string) => void;
   centerRequest: { id: string; nonce: number } | null;
 };
-
-const NODE_WIDTH = 156;
-const NODE_HEIGHT = 124;
-const PARTNER_GAP = 28;
 
 export function TreeView({ people, selectedId, onSelect, centerRequest }: Props) {
   return (
@@ -35,7 +39,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   const { nodes, edges } = useMemo(() => {
     const graph = new dagre.graphlib.Graph();
     graph.setDefaultEdgeLabel(() => ({}));
-    graph.setGraph({ rankdir: 'TB', ranksep: 82, nodesep: 42 });
+    graph.setGraph({ rankdir: 'TB', ranksep: GENERATION_GAP, nodesep: GROUP_GAP });
     const groupParent = new Map(people.map((person) => [person.id, person.id]));
     function findGroup(personId: string): string {
       const parentId = groupParent.get(personId);
@@ -63,14 +67,27 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
       group.push(person);
       partnerGroups.set(rootId, group);
     });
-    partnerGroups.forEach((members) => members.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)));
+    partnerGroups.forEach((members) => members.sort((a, b) => {
+      if (a.birthDate && b.birthDate) {
+        return a.birthDate.localeCompare(b.birthDate)
+          || a.name.localeCompare(b.name)
+          || a.id.localeCompare(b.id);
+      }
+      if (a.birthDate) return -1;
+      if (b.birthDate) return 1;
+      return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    }));
     const groupIdFor = (personId: string) => `partner-group-${findGroup(personId)}`;
+    const groupIdForPerson = new Map(people.map((person) => [person.id, groupIdFor(person.id)]));
+    const layoutPartnerGroups = new Map<string, Person[]>(
+      [...partnerGroups].map(([rootId, members]) => [`partner-group-${rootId}`, members]),
+    );
     const groupWidths = new Map<string, number>();
     partnerGroups.forEach((members, rootId) => {
       const groupId = `partner-group-${rootId}`;
-      const width = members.length * NODE_WIDTH + Math.max(0, members.length - 1) * PARTNER_GAP;
+      const width = members.length * PERSON_NODE_WIDTH + Math.max(0, members.length - 1) * PARTNER_GAP;
       groupWidths.set(groupId, width);
-      graph.setNode(groupId, { width, height: NODE_HEIGHT });
+      graph.setNode(groupId, { width, height: PERSON_NODE_HEIGHT });
     });
     const layoutEdges = new Set<string>();
     people.forEach((child) => {
@@ -86,7 +103,13 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
       });
     });
 
-    const nodes: Node[] = people.map((person) => ({
+    const focusedLayout = selectedId && peopleById.has(selectedId)
+      ? layoutFocusedPeople(people, layoutPartnerGroups, groupIdForPerson, selectedId)
+      : null;
+    const displayedPeople = focusedLayout
+      ? people.filter((person) => focusedLayout.visiblePersonIds.has(person.id))
+      : people;
+    const nodes: Node[] = displayedPeople.map((person) => ({
       id: person.id,
       type: 'person',
       position: { x: 0, y: 0 },
@@ -94,12 +117,13 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
       data: { person, selected: person.id === selectedId },
     }));
     const edges: Edge[] = [];
+    const displayedPersonIds = new Set(displayedPeople.map((person) => person.id));
     const parentEdgeIds = new Set<string>();
     const directPairs = new Set<string>();
     const pairKey = (a: string, b: string) => [a, b].sort().join(':');
     people.forEach((person) => {
       person.parentIds.forEach((parentId) => {
-        if (peopleById.has(parentId)) {
+        if (displayedPersonIds.has(parentId) && displayedPersonIds.has(person.id)) {
           const key = `parent-${parentId}-${person.id}`;
           if (parentEdgeIds.has(key)) return;
           parentEdgeIds.add(key);
@@ -110,11 +134,6 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
             sourceHandle: 'parent-source-bottom',
             targetHandle: 'parent-target-top',
             type: 'smoothstep',
-            label: 'Parent → child',
-            labelStyle: { fill: '#385644', fontSize: 11, fontWeight: 700 },
-            labelBgStyle: { fill: '#f5f8f2', fillOpacity: 0.96 },
-            labelBgPadding: [6, 4],
-            labelBgBorderRadius: 4,
             style: { stroke: '#4f7055', strokeWidth: 3 },
             markerEnd: { type: MarkerType.ArrowClosed, color: '#4f7055' },
           });
@@ -138,13 +157,14 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
     partnerGroups.forEach((members, rootId) => {
       const groupId = `partner-group-${rootId}`;
       const layout = graph.node(groupId);
-      const width = groupWidths.get(groupId) ?? NODE_WIDTH;
+      const width = groupWidths.get(groupId) ?? PERSON_NODE_WIDTH;
       const left = layout.x - width / 2;
       members.forEach((person, index) => {
         const node = nodesById.get(person.id);
-        if (node) node.position = {
-          x: left + index * (NODE_WIDTH + PARTNER_GAP),
-          y: layout.y - NODE_HEIGHT / 2,
+        const focusedPosition = focusedLayout?.positions.get(person.id);
+        if (node) node.position = focusedPosition ?? {
+          x: left + index * (PERSON_NODE_WIDTH + PARTNER_GAP),
+          y: layout.y - PERSON_NODE_HEIGHT / 2,
         };
       });
     });
@@ -161,23 +181,18 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
         sourceHandle: aIsLeft ? 'partner-source-right' : 'partner-source-left',
         targetHandle: aIsLeft ? 'partner-target-left' : 'partner-target-right',
         type: 'straight',
-        label: 'Partner',
-        labelStyle: { fill: '#784a45', fontSize: 11, fontWeight: 700 },
-        labelBgStyle: { fill: '#fff7f4', fillOpacity: 0.96 },
-        labelBgPadding: [6, 4],
-        labelBgBorderRadius: 4,
         style: { stroke: '#a96d66', strokeWidth: 3, strokeDasharray: '9 5' },
       });
     });
 
     if (selectedId && peopleById.has(selectedId)) {
       const peopleMap = Object.fromEntries(people.map((person) => [person.id, person]));
-      getCalculatedRelationships(peopleMap, selectedId).forEach(({ person, relationship }) => {
+      getCalculatedRelationships(peopleMap, selectedId).forEach(({ person }) => {
         if (directPairs.has(pairKey(selectedId, person.id))) return;
         const sourceNode = nodesById.get(selectedId);
         const targetNode = nodesById.get(person.id);
         if (!sourceNode || !targetNode) return;
-        const sameLevel = sourceNode.position.y === targetNode.position.y;
+        const sameLevel = Math.abs(sourceNode.position.y - targetNode.position.y) < 1;
         const sourceIsLeft = sourceNode.position.x < targetNode.position.x;
         const sourceAboveTarget = sourceNode.position.y < targetNode.position.y;
         const sourceHandle = sameLevel
@@ -194,11 +209,6 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
           sourceHandle,
           targetHandle,
           type: 'smoothstep',
-          label: relationship,
-          labelStyle: { fill: '#465779', fontSize: 11, fontWeight: 600 },
-          labelBgStyle: { fill: '#f5f7fb', fillOpacity: 0.96 },
-          labelBgPadding: [5, 3],
-          labelBgBorderRadius: 4,
           style: { stroke: '#8390a4', strokeWidth: 1.5, strokeDasharray: '3 5' },
         });
       });
@@ -210,16 +220,18 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
     if (instance && centerRequest && nodesInitialized) {
       const node = nodes.find((item) => item.id === centerRequest.id);
       if (node) {
-        instance.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, { zoom: 1.2, duration: 500 });
+        instance.setCenter(node.position.x + PERSON_NODE_WIDTH / 2, node.position.y + PERSON_NODE_HEIGHT / 2, { zoom: 1.2, duration: 500 });
       }
     }
   }, [centerRequest, instance, nodes, nodesInitialized]);
 
   return (
     <div className="tree-canvas" aria-label="Interactive family tree">
-      {edges.some((edge) => edge.id.startsWith('calculated-')) && (
+      {selectedId && (
         <div className="calculated-edge-legend" role="note">
-          Dotted connections show calculated relationships for the selected person; they are derived from recorded links and are not saved.
+          The selected person is centered; connected family members are arranged by generation and birth date.
+          {edges.some((edge) => edge.id.startsWith('calculated-'))
+            && ' Dotted connections show calculated relationships derived from recorded links; they are not saved.'}
         </div>
       )}
       <ReactFlow
@@ -233,7 +245,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
         elementsSelectable
         minZoom={0.2}
         maxZoom={2}
-        fitView
+        fitView={!selectedId}
       >
         <Background />
         <Controls showInteractive={false} />

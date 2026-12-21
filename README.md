@@ -45,7 +45,8 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - From **Access & trees**, a user can request a new tree; only a platform admin can approve it. Approval creates the tree and makes the requester its owner.
 - Tree owners/admins can invite users by email and approve/decline join requests. Invitees sign in with the invited email and accept the invitation; other users can discover tree names and request access.
 - Membership is scoped to one tree. People, parent/partner links, and photos are isolated by `tree_id` and row-level/storage policies.
-- Selecting a person shows dotted, view-only connections for calculated relatives derived from recorded parent/partner links; calculated relationships are not saved as new links.
+- Selecting a person centers the view on them and shows their connected family in generation rows, ordered by birth date; unrelated people are hidden until selected.
+- Dotted, view-only connections show calculated relatives derived from recorded parent/partner links; calculated relationships are not saved as new links.
 
 ## Run and verify locally
 
