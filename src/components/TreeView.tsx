@@ -1,21 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
-  Background, Controls, MarkerType, ReactFlowProvider, useNodesInitialized,
-  type Edge, type Node, type ReactFlowInstance,
+  Controls, ReactFlowProvider, useNodesInitialized,
+  type Node, type ReactFlowInstance,
 } from 'reactflow';
-import dagre from 'dagre';
 import 'reactflow/dist/style.css';
 import type { Person } from '../types';
-import { getCalculatedRelationships } from '../lib/relationships';
 import {
-  GENERATION_GAP,
-  GROUP_GAP,
-  layoutFocusedPeople,
-  PARTNER_GAP,
-  PERSON_NODE_HEIGHT,
-  PERSON_NODE_WIDTH,
+  createFamilyGraph, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
+  PERSON_NODE_WIDTH, visibleFamilyIds,
 } from '../lib/familyLayout';
 import PersonNode from './PersonNode';
+import TreeArtwork, { type ArtworkBranch, type ArtworkTip } from './TreeArtwork';
+
+const nodeTypes = { person: PersonNode, treeArtwork: TreeArtwork };
+const PORTRAIT_CENTER_Y = 34;
+const BRANCH_TRANSITION_MS = 200;
 
 type Props = {
   people: Person[];
@@ -24,231 +23,250 @@ type Props = {
   centerRequest: { id: string; nonce: number } | null;
 };
 
-export function TreeView({ people, selectedId, onSelect, centerRequest }: Props) {
-  return (
-    <ReactFlowProvider>
-      <TreeViewContent people={people} selectedId={selectedId} onSelect={onSelect} centerRequest={centerRequest} />
-    </ReactFlowProvider>
-  );
+export function TreeView(props: Props) {
+  return <ReactFlowProvider><TreeViewContent {...props} /></ReactFlowProvider>;
 }
 
 function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props) {
   const [instance, setInstance] = useState<ReactFlowInstance | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [renderedIds, setRenderedIds] = useState<Set<string>>(() => new Set(people.map(({ id }) => id)));
+  const [resetPending, setResetPending] = useState(false);
+  const [navigationIds, setNavigationIds] = useState<string[] | null>(null);
   const nodesInitialized = useNodesInitialized();
+  const lastCenterRequest = useRef<Props['centerRequest']>(null);
+  const graph = useMemo(() => createFamilyGraph(people), [people]);
+  const positions = useMemo(() => layoutFamily(graph), [graph]);
+  const visibleIds = useMemo(() => visibleFamilyIds(graph, collapsed, selectedId), [graph, collapsed, selectedId]);
+  const immediateIds = useMemo(() => immediateFamilyIds(graph, selectedId), [graph, selectedId]);
 
-  const { nodes, edges } = useMemo(() => {
-    const graph = new dagre.graphlib.Graph();
-    graph.setDefaultEdgeLabel(() => ({}));
-    graph.setGraph({ rankdir: 'TB', ranksep: GENERATION_GAP, nodesep: GROUP_GAP });
-    const groupParent = new Map(people.map((person) => [person.id, person.id]));
-    function findGroup(personId: string): string {
-      const parentId = groupParent.get(personId);
-      if (!parentId || parentId === personId) return personId;
-      const rootId = findGroup(parentId);
-      groupParent.set(personId, rootId);
-      return rootId;
-    }
-    function joinPartners(a: string, b: string) {
-      const aRoot = findGroup(a);
-      const bRoot = findGroup(b);
-      if (aRoot !== bRoot) groupParent.set(bRoot, aRoot);
-    }
-    const peopleById = new Map(people.map((person) => [person.id, person]));
-    people.forEach((person) => {
-      person.partnerIds.forEach((partnerId) => {
-        if (peopleById.has(partnerId)) joinPartners(person.id, partnerId);
-      });
-    });
+  useEffect(() => {
+    setRenderedIds((current) => new Set([...current, ...visibleIds]));
+    const timer = window.setTimeout(() => setRenderedIds(new Set(visibleIds)), BRANCH_TRANSITION_MS);
+    return () => window.clearTimeout(timer);
+  }, [visibleIds]);
 
-    const partnerGroups = new Map<string, Person[]>();
-    people.forEach((person) => {
-      const rootId = findGroup(person.id);
-      const group = partnerGroups.get(rootId) ?? [];
-      group.push(person);
-      partnerGroups.set(rootId, group);
+  const toggleBranch = useCallback((id: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
-    partnerGroups.forEach((members) => members.sort((a, b) => {
-      if (a.birthDate && b.birthDate) {
-        return a.birthDate.localeCompare(b.birthDate)
-          || a.name.localeCompare(b.name)
-          || a.id.localeCompare(b.id);
-      }
-      if (a.birthDate) return -1;
-      if (b.birthDate) return 1;
-      return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-    }));
-    const groupIdFor = (personId: string) => `partner-group-${findGroup(personId)}`;
-    const groupIdForPerson = new Map(people.map((person) => [person.id, groupIdFor(person.id)]));
-    const layoutPartnerGroups = new Map<string, Person[]>(
-      [...partnerGroups].map(([rootId, members]) => [`partner-group-${rootId}`, members]),
-    );
-    const groupWidths = new Map<string, number>();
-    partnerGroups.forEach((members, rootId) => {
-      const groupId = `partner-group-${rootId}`;
-      const width = members.length * PERSON_NODE_WIDTH + Math.max(0, members.length - 1) * PARTNER_GAP;
-      groupWidths.set(groupId, width);
-      graph.setNode(groupId, { width, height: PERSON_NODE_HEIGHT });
-    });
-    const layoutEdges = new Set<string>();
-    people.forEach((child) => {
-      child.parentIds.forEach((parentId) => {
-        if (!peopleById.has(parentId)) return;
-        const parentGroupId = groupIdFor(parentId);
-        const childGroupId = groupIdFor(child.id);
-        if (parentGroupId === childGroupId) return;
-        const key = `${parentGroupId}->${childGroupId}`;
-        if (layoutEdges.has(key)) return;
-        layoutEdges.add(key);
-        graph.setEdge(parentGroupId, childGroupId);
-      });
-    });
+  }, []);
 
-    const focusedLayout = selectedId && peopleById.has(selectedId)
-      ? layoutFocusedPeople(people, layoutPartnerGroups, groupIdForPerson, selectedId)
-      : null;
-    const displayedPeople = focusedLayout
-      ? people.filter((person) => focusedLayout.visiblePersonIds.has(person.id))
-      : people;
+  const { nodes, hasBranches } = useMemo(() => {
+    const displayedPeople = graph.people.filter(({ id }) => renderedIds.has(id));
     const nodes: Node[] = displayedPeople.map((person) => ({
       id: person.id,
       type: 'person',
-      position: { x: 0, y: 0 },
+      position: positions.get(person.id)!,
       draggable: false,
-      data: { person, selected: person.id === selectedId },
+      focusable: false,
+      data: {
+        person,
+        selected: person.id === selectedId,
+        immediate: immediateIds.has(person.id),
+        hasChildren: Boolean(graph.children.get(person.id)?.size),
+        collapsed: collapsed.has(person.id),
+        onToggle: toggleBranch,
+      },
+      style: {
+        opacity: visibleIds.has(person.id) ? 1 : 0,
+        pointerEvents: visibleIds.has(person.id) ? 'auto' : 'none',
+        transition: `opacity ${BRANCH_TRANSITION_MS}ms ease`,
+      },
     }));
-    const edges: Edge[] = [];
-    const displayedPersonIds = new Set(displayedPeople.map((person) => person.id));
-    const parentEdgeIds = new Set<string>();
-    const directPairs = new Set<string>();
-    const pairKey = (a: string, b: string) => [a, b].sort().join(':');
-    people.forEach((person) => {
-      person.parentIds.forEach((parentId) => {
-        if (displayedPersonIds.has(parentId) && displayedPersonIds.has(person.id)) {
-          const key = `parent-${parentId}-${person.id}`;
-          if (parentEdgeIds.has(key)) return;
-          parentEdgeIds.add(key);
-          edges.push({
-            id: key,
-            source: parentId,
-            target: person.id,
-            sourceHandle: 'parent-source-bottom',
-            targetHandle: 'parent-target-top',
-            type: 'smoothstep',
-            style: { stroke: '#4f7055', strokeWidth: 3 },
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#4f7055' },
-          });
-          directPairs.add(pairKey(parentId, person.id));
+
+    let hasBranches = false;
+    if (nodes.length) {
+      const minX = Math.min(...nodes.map((node) => node.position.x)) - 100;
+      const minY = Math.min(...nodes.map((node) => node.position.y)) - 100;
+      const maxX = Math.max(...nodes.map((node) => node.position.x + PERSON_NODE_WIDTH)) + 100;
+      const maxY = Math.max(...nodes.map((node) => node.position.y + PERSON_NODE_HEIGHT)) + 160;
+      const tips = nodes.map((node) => ({
+        id: node.id,
+        x: node.position.x + PERSON_NODE_WIDTH / 2 - minX,
+        y: node.position.y + PORTRAIT_CENTER_Y - minY,
+      }));
+      const tipsById = new Map(tips.map((tip) => [tip.id, tip]));
+      const branches: ArtworkBranch[] = [];
+      const seenBranches = new Set<string>();
+      const usedIds = new Set(tipsById.keys());
+      function junctionId(base: string): string {
+        let id = base;
+        while (usedIds.has(id)) id += ':junction';
+        usedIds.add(id);
+        return id;
+      }
+      function addBranch(
+        kind: ArtworkBranch['kind'], source: ArtworkTip, target: ArtworkTip,
+        highlighted: boolean, fading: boolean,
+      ) {
+        if (source.id === target.id) return;
+        const key = JSON.stringify([kind, source.id, target.id]);
+        if (seenBranches.has(key)) return;
+        seenBranches.add(key);
+        branches.push({ kind, source, target, highlighted, fading });
+      }
+      const families = new Map<string, { parents: ArtworkTip[]; children: ArtworkTip[] }>();
+      for (const person of displayedPeople) {
+        const child = tipsById.get(person.id)!;
+        const parentIds = [...graph.parents.get(person.id)!].filter((id) => tipsById.has(id)).sort();
+        if (parentIds.length) {
+          const key = JSON.stringify(parentIds);
+          const family = families.get(key) ?? {
+            parents: parentIds.map((id) => tipsById.get(id)!),
+            children: [],
+          };
+          family.children.push(child);
+          families.set(key, family);
+        }
+        for (const partnerId of graph.partners.get(person.id)!) {
+          const [sourceId, targetId] = [person.id, partnerId].sort();
+          const source = tipsById.get(sourceId);
+          const target = tipsById.get(targetId);
+          if (source && target) addBranch('partner', source, target,
+            selectedId === sourceId || selectedId === targetId,
+            !visibleIds.has(sourceId) || !visibleIds.has(targetId));
+        }
+      }
+      families.forEach(({ parents, children }, key) => {
+        const [first, second] = parents;
+        const selectedParent = parents.some(({ id }) => id === selectedId);
+        const selectedChild = children.some(({ id }) => id === selectedId);
+        if (parents.length === 2 && first.y === second.y
+          && children.every((child) => child.y === children[0].y && child.y > first.y)) {
+          const upper: ArtworkTip = {
+            id: junctionId(`parent-junction-upper:${key}`),
+            x: (first.x + second.x) / 2,
+            y: first.y + (children[0].y - first.y) * 0.4,
+          };
+          const lower: ArtworkTip = {
+            id: junctionId(`parent-junction-lower:${key}`),
+            x: upper.x,
+            y: first.y + (children[0].y - first.y) * 0.6,
+          };
+          parents.forEach((parent) => addBranch('parent', parent, upper,
+            parent.id === selectedId || selectedChild, !visibleIds.has(parent.id)));
+          addBranch('parent', upper, lower, selectedParent || selectedChild,
+            !parents.some(({ id }) => visibleIds.has(id)) || !children.some(({ id }) => visibleIds.has(id)));
+          children.forEach((child) => addBranch('parent', lower, child,
+            selectedParent || child.id === selectedId, !visibleIds.has(child.id)));
+        } else {
+          parents.forEach((parent) => children.forEach((child) => addBranch('parent', parent, child,
+            parent.id === selectedId || child.id === selectedId,
+            !visibleIds.has(parent.id) || !visibleIds.has(child.id))));
         }
       });
-    });
-
-    const partnerPairs = new Map<string, [string, string]>();
-    people.forEach((person) => {
-      person.partnerIds.forEach((partnerId) => {
-        if (!peopleById.has(partnerId) || person.id === partnerId) return;
-        const [a, b] = [person.id, partnerId].sort();
-        partnerPairs.set(`${a}:${b}`, [a, b]);
-        directPairs.add(pairKey(a, b));
-      });
-    });
-
-    dagre.layout(graph);
-    const nodesById = new Map(nodes.map((node) => [node.id, node]));
-    partnerGroups.forEach((members, rootId) => {
-      const groupId = `partner-group-${rootId}`;
-      const layout = graph.node(groupId);
-      const width = groupWidths.get(groupId) ?? PERSON_NODE_WIDTH;
-      const left = layout.x - width / 2;
-      members.forEach((person, index) => {
-        const node = nodesById.get(person.id);
-        const focusedPosition = focusedLayout?.positions.get(person.id);
-        if (node) node.position = focusedPosition ?? {
-          x: left + index * (PERSON_NODE_WIDTH + PARTNER_GAP),
-          y: layout.y - PERSON_NODE_HEIGHT / 2,
-        };
-      });
-    });
-
-    partnerPairs.forEach(([a, b]) => {
-      const aNode = nodesById.get(a);
-      const bNode = nodesById.get(b);
-      if (!aNode || !bNode) return;
-      const aIsLeft = aNode.position.x < bNode.position.x;
-      edges.push({
-        id: `partner-${a}-${b}`,
-        source: a,
-        target: b,
-        sourceHandle: aIsLeft ? 'partner-source-right' : 'partner-source-left',
-        targetHandle: aIsLeft ? 'partner-target-left' : 'partner-target-right',
-        type: 'straight',
-        style: { stroke: '#a96d66', strokeWidth: 3, strokeDasharray: '9 5' },
-      });
-    });
-
-    if (selectedId && peopleById.has(selectedId)) {
-      const peopleMap = Object.fromEntries(people.map((person) => [person.id, person]));
-      getCalculatedRelationships(peopleMap, selectedId).forEach(({ person }) => {
-        if (directPairs.has(pairKey(selectedId, person.id))) return;
-        const sourceNode = nodesById.get(selectedId);
-        const targetNode = nodesById.get(person.id);
-        if (!sourceNode || !targetNode) return;
-        const sameLevel = Math.abs(sourceNode.position.y - targetNode.position.y) < 1;
-        const sourceIsLeft = sourceNode.position.x < targetNode.position.x;
-        const sourceAboveTarget = sourceNode.position.y < targetNode.position.y;
-        const sourceHandle = sameLevel
-          ? sourceIsLeft ? 'partner-source-right' : 'partner-source-left'
-          : sourceAboveTarget ? 'parent-source-bottom' : 'parent-source-top';
-        const targetHandle = sameLevel
-          ? sourceIsLeft ? 'partner-target-left' : 'partner-target-right'
-          : sourceAboveTarget ? 'parent-target-top' : 'parent-target-bottom';
-        const key = `calculated-${selectedId}-${person.id}`;
-        edges.push({
-          id: key,
-          source: selectedId,
-          target: person.id,
-          sourceHandle,
-          targetHandle,
-          type: 'smoothstep',
-          style: { stroke: '#8390a4', strokeWidth: 1.5, strokeDasharray: '3 5' },
-        });
+      hasBranches = branches.length > 0;
+      let artworkId = 'tree-artwork';
+      while (graph.byId.has(artworkId)) artworkId += '-background';
+      nodes.unshift({
+        id: artworkId,
+        type: 'treeArtwork',
+        position: { x: minX, y: minY },
+        data: { width: maxX - minX, height: maxY - minY, branches, hasSelection: Boolean(selectedId && graph.byId.has(selectedId)) },
+        selectable: false,
+        focusable: false,
+        draggable: false,
+        connectable: false,
+        zIndex: -1,
+        style: { width: maxX - minX, height: maxY - minY, pointerEvents: 'none' },
       });
     }
-    return { nodes, edges };
-  }, [people, selectedId]);
+    return { nodes, hasBranches };
+  }, [graph, positions, renderedIds, visibleIds, selectedId, immediateIds, collapsed, toggleBranch]);
+
+  const centerPerson = useCallback((id: string, zoom?: number) => {
+    const position = positions.get(id);
+    if (instance && position && visibleIds.has(id)) {
+      void instance.setCenter(position.x + PERSON_NODE_WIDTH / 2, position.y + PERSON_NODE_HEIGHT / 2,
+        { zoom: zoom ?? Math.max(0.8, instance.getZoom()), duration: 350 });
+    }
+  }, [instance, positions, visibleIds]);
 
   useEffect(() => {
-    if (instance && centerRequest && nodesInitialized) {
-      const node = nodes.find((item) => item.id === centerRequest.id);
-      if (node) {
-        instance.setCenter(node.position.x + PERSON_NODE_WIDTH / 2, node.position.y + PERSON_NODE_HEIGHT / 2, { zoom: 1.2, duration: 500 });
-      }
+    if (instance && centerRequest && centerRequest !== lastCenterRequest.current && nodesInitialized
+      && renderedIds.has(centerRequest.id) && visibleIds.has(centerRequest.id)) {
+      centerPerson(centerRequest.id, Math.max(0.8, instance.getZoom()));
+      lastCenterRequest.current = centerRequest;
     }
-  }, [centerRequest, instance, nodes, nodesInitialized]);
+  }, [centerRequest, centerPerson, instance, nodesInitialized, renderedIds, visibleIds]);
+
+  const fitPeople = useCallback((ids: Iterable<string>) => {
+    const fitNodes = [...ids].filter((id) => visibleIds.has(id)).map((id) => ({ id }));
+    if (instance && fitNodes.length) {
+      void instance.fitView({ nodes: fitNodes, padding: 0.25, maxZoom: 1.15, duration: 350 });
+    }
+  }, [instance, visibleIds]);
+
+  useEffect(() => {
+    if (resetPending && nodesInitialized && graph.people.every(({ id }) => renderedIds.has(id))) {
+      fitPeople(graph.byId.keys());
+      setResetPending(false);
+    }
+  }, [resetPending, nodesInitialized, graph, renderedIds, fitPeople]);
+
+  useEffect(() => {
+    if (navigationIds && nodesInitialized
+      && navigationIds.every((id) => visibleIds.has(id) && renderedIds.has(id))) {
+      fitPeople(navigationIds);
+      setNavigationIds(null);
+    }
+  }, [navigationIds, nodesInitialized, renderedIds, visibleIds, fitPeople]);
+
+  function showChildren(id: string) {
+    const children = [...(graph.children.get(id) ?? [])];
+    setCollapsed((current) => {
+      const next = new Set(current);
+      const ancestors = [id, ...children.flatMap((childId) => [...(graph.parents.get(childId) ?? [])])];
+      const visited = new Set<string>();
+      for (let i = 0; i < ancestors.length; i += 1) {
+        const ancestor = ancestors[i];
+        if (visited.has(ancestor)) continue;
+        visited.add(ancestor);
+        next.delete(ancestor);
+        ancestors.push(...(graph.parents.get(ancestor) ?? []));
+      }
+      return next;
+    });
+    setNavigationIds([id, ...children]);
+  }
+
+  const selectedParents = selectedId ? graph.parents.get(selectedId) : undefined;
+  const selectedChildren = selectedId ? graph.children.get(selectedId) : undefined;
 
   return (
     <div className="tree-canvas" aria-label="Interactive family tree">
-      {selectedId && (
-        <div className="calculated-edge-legend" role="note">
-          The selected person is centered; connected family members are arranged by generation and birth date.
-          {edges.some((edge) => edge.id.startsWith('calculated-'))
-            && ' Dotted connections show calculated relationships derived from recorded links; they are not saved.'}
+      {hasBranches && (
+        <div className="tree-branch-legend" aria-label="Branch key">
+          <span><i className="branch-key branch-key--parent" aria-hidden="true" />Parent and child</span>
+          <span><i className="branch-key branch-key--partner" aria-hidden="true" />Partners</span>
+          <span>Faint tree branches are decorative</span>
         </div>
       )}
+      <div className="tree-toolbar" aria-label="Tree navigation">
+        <button type="button" disabled={!selectedId} onClick={() => selectedId && centerPerson(selectedId)}>Center selected</button>
+        <button type="button" disabled={!selectedParents?.size} onClick={() => selectedId && fitPeople([selectedId, ...selectedParents ?? []])}>Parents</button>
+        <button type="button" disabled={!selectedChildren?.size} onClick={() => selectedId && showChildren(selectedId)}>Children</button>
+        <button type="button" onClick={() => fitPeople(visibleIds)}>Fit visible</button>
+        <button type="button" onClick={() => { setNavigationIds(null); setCollapsed(new Set()); setResetPending(true); }}>Reset view</button>
+      </div>
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={[]}
         onInit={setInstance}
-        onNodeClick={(_, node) => onSelect(node.id)}
-        nodeTypes={{ person: PersonNode }}
+        onNodeClick={(_, node) => { if (node.type === 'person') onSelect(node.id); }}
+        nodeTypes={nodeTypes}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable
-        minZoom={0.2}
+        minZoom={0.005}
         maxZoom={2}
-        fitView={!selectedId}
+        fitView
       >
-        <Background />
-        <Controls showInteractive={false} />
+        <Controls showFitView={false} showInteractive={false} />
       </ReactFlow>
     </div>
   );

@@ -1,8 +1,15 @@
 import { memo } from 'react';
-import { Handle, Position, type NodeProps } from 'reactflow';
+import type { NodeProps } from 'reactflow';
 import type { Person } from '../types';
 
-type NodeData = { person: Person; selected: boolean };
+type NodeData = {
+  person: Person;
+  selected: boolean;
+  immediate: boolean;
+  hasChildren: boolean;
+  collapsed: boolean;
+  onToggle: (id: string) => void;
+};
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
@@ -24,25 +31,32 @@ function PersonNode({ data }: NodeProps<NodeData>) {
   const personYears = years(person);
   const personLocation = location(person);
   return (
-    <article className={`person-node ${data.selected ? 'selected' : ''}`} aria-label={person.name}>
-      <div className="node-portrait">
-        <Handle id="parent-source-top" className="node-edge-handle" type="source" position={Position.Top} />
-        <Handle id="parent-target-top" className="node-edge-handle" type="target" position={Position.Top} />
-        <Handle id="parent-source-bottom" className="node-edge-handle" type="source" position={Position.Bottom} />
-        <Handle id="parent-target-bottom" className="node-edge-handle" type="target" position={Position.Bottom} />
-        <Handle id="partner-source-left" className="node-edge-handle" type="source" position={Position.Left} />
-        <Handle id="partner-target-left" className="node-edge-handle" type="target" position={Position.Left} />
-        <Handle id="partner-source-right" className="node-edge-handle" type="source" position={Position.Right} />
-        <Handle id="partner-target-right" className="node-edge-handle" type="target" position={Position.Right} />
-        {person.photoURL ? (
-          <img className="node-photo" src={person.photoURL} alt={`Photo of ${person.name}`} referrerPolicy="no-referrer" />
-        ) : (
-          <div className="node-avatar" aria-hidden="true">{initials(person.name)}</div>
-        )}
-      </div>
-      <strong>{person.name}</strong>
-      {personYears && <small>{personYears}</small>}
-      {personLocation && <small className="node-location">{personLocation}</small>}
+    <article className={`person-node${data.selected ? ' selected' : ''}${data.immediate ? ' immediate' : ''}`} aria-label={person.name}>
+      <button type="button" className="person-details-trigger nodrag nopan" aria-label={`Open ${person.name}'s profile`}>
+        <div className="node-portrait">
+          {person.photoURL ? (
+            <img className="node-photo" src={person.photoURL} alt={`Photo of ${person.name}`} referrerPolicy="no-referrer" />
+          ) : (
+            <div className="node-avatar" aria-hidden="true">{initials(person.name)}</div>
+          )}
+        </div>
+        <strong title={person.name}>{person.name}</strong>
+        {personYears && <small>{personYears}</small>}
+        {personLocation && <small className="node-location">{personLocation}</small>}
+      </button>
+      {data.hasChildren && (
+        <button
+          type="button"
+          className="branch-toggle nodrag nopan"
+          aria-label={`${data.collapsed ? 'Expand' : 'Collapse'} descendants of ${person.name}`}
+          aria-expanded={!data.collapsed}
+          title={data.collapsed ? 'Show descendants' : 'Hide descendants, including shared descendants'}
+          onClick={(event) => { event.stopPropagation(); data.onToggle(person.id); }}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <span aria-hidden="true">{data.collapsed ? '+' : '−'}</span>
+        </button>
+      )}
     </article>
   );
 }

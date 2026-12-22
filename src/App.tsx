@@ -85,6 +85,8 @@ function TreePage() {
 
   useEffect(() => {
     setPeople([]);
+    setSelectedId(null);
+    setCenterRequest(null);
     if (!selectedTreeId) {
       return;
     }
@@ -354,7 +356,7 @@ function TreePage() {
           <button type="button" className="primary" onClick={() => setTab('access')}>Open Access & trees</button>
         </section>
       ) : (
-        <div className="workspace">
+        <div className={`workspace${selected ? ' workspace--with-panel' : ''}`}>
           {peopleError && <div role="alert" className="error">{peopleError}</div>}
           {people.length === 0 ? (
             <section className="empty-state card">
@@ -368,7 +370,7 @@ function TreePage() {
             </section>
           ) : (
             <>
-              <TreeView people={people} selectedId={selectedId} onSelect={selectPerson} centerRequest={centerRequest} />
+              <TreeView key={selectedTreeId} people={people} selectedId={selectedId} onSelect={setSelectedId} centerRequest={centerRequest} />
               {selected && <PersonPanel
                 person={selected}
                 people={people}

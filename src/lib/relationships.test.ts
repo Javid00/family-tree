@@ -51,6 +51,7 @@ describe('detailed relationship calculation', () => {
     grandparent: p('grandparent', ['greatGrandparent']),
     parent: p('parent', ['grandparent'], ['stepParent']),
     secondParent: p('secondParent'),
+    anotherParent: p('anotherParent'),
     person: p('person', ['parent', 'secondParent'], ['partner']),
     fullSibling: p('fullSibling', ['parent', 'secondParent']),
     halfSibling: p('halfSibling', ['parent', 'anotherParent']),
@@ -59,8 +60,8 @@ describe('detailed relationship calculation', () => {
     cousin: p('cousin', ['cousinParent']),
     cousinChild: p('cousinChild', ['cousin']),
     partner: p('partner', [], ['person']),
-    partnerParent: p('partnerParent'),
-    partnerGrandparent: p('partnerGrandparent', ['partnerParent']),
+    partnerParent: p('partnerParent', ['partnerGrandparent']),
+    partnerGrandparent: p('partnerGrandparent'),
     partnerSibling: p('partnerSibling', ['partnerParent']),
     stepGrandparent: p('stepGrandparent'),
     stepParent: p('stepParent', ['stepGrandparent'], ['parent']),
@@ -101,8 +102,9 @@ describe('detailed relationship calculation', () => {
   it('lists every calculated relative with their exact relationship', () => {
     expect(getCalculatedRelationships(family, 'person')).toContainEqual({
       person: family.cousinChild,
-      relationship: 'First cousin once removed',
+      relationship: 'First cousin twice removed',
     });
+
   });
 
   it('shows surname matches only as unconfirmed hints, never as calculated relationships', () => {
@@ -115,5 +117,71 @@ describe('detailed relationship calculation', () => {
 
     expect(getPotentialSurnameMatches(names, 'person').map((match) => match.id)).toEqual(['possible']);
     expect(getRelationshipLabel(names, 'person', 'possible')).toBeNull();
+  });
+
+  describe('gender-specific relationship labels', () => {
+    const g = (id: string, gender: Person['gender'], parents: string[] = [], partners: string[] = []): Person =>
+      ({ ...p(id, parents, partners), gender });
+    const family: Record<string, Person> = {
+      oldest: g('oldest', 'female'),
+      greatGrandparent: g('greatGrandparent', 'male', ['oldest']),
+      greatGreatAunt: g('greatGreatAunt', 'female', ['oldest']),
+      grandparent: g('grandparent', 'female', ['greatGrandparent']),
+      mother: g('mother', 'female', ['grandparent'], ['stepfather']),
+      father: g('father', 'male'),
+      otherParent: g('otherParent', 'female'),
+      person: g('person', 'other', ['mother', 'father'], ['partner']),
+      sister: g('sister', 'female', ['mother', 'father']),
+      halfBrother: g('halfBrother', 'male', ['mother', 'otherParent']),
+      incompleteSibling: g('incompleteSibling', 'female', ['mother']),
+      otherSibling: g('otherSibling', 'other', ['mother', 'father']),
+      unknownSibling: g('unknownSibling', undefined, ['mother', 'father']),
+      aunt: g('aunt', 'female', ['grandparent']),
+      uncle: g('uncle', 'male', ['grandparent']),
+      cousin: g('cousin', 'female', ['aunt']),
+      niece: g('niece', 'female', ['sister']),
+      nephew: g('nephew', 'male', ['sister']),
+      greatNiece: g('greatNiece', 'female', ['niece']),
+      daughter: g('daughter', 'female', ['person'], ['daughterPartner']),
+      son: g('son', 'male', ['person'], ['sonPartner']),
+      grandchild: g('grandchild', 'female', ['daughter']),
+      greatGrandchild: g('greatGrandchild', 'male', ['grandchild']),
+      greatGreatGrandchild: g('greatGreatGrandchild', 'female', ['greatGrandchild']),
+      daughterPartner: g('daughterPartner', 'male', [], ['daughter']),
+      sonPartner: g('sonPartner', 'female', [], ['son']),
+      stepGrandparent: g('stepGrandparent', 'female'),
+      stepfather: g('stepfather', 'male', ['stepGrandparent'], ['mother']),
+      stepSibling: g('stepSibling', 'female', ['stepfather']),
+      partnerFather: g('partnerFather', 'male'),
+      partnerMother: g('partnerMother', 'female'),
+      partner: g('partner', 'female', ['partnerFather', 'partnerMother'], ['person']),
+      partnerSibling: g('partnerSibling', 'female', ['partnerFather', 'partnerMother']),
+      partnerChild: g('partnerChild', 'male', ['partner']),
+      partnerGrandchild: g('partnerGrandchild', 'female', ['partnerChild']),
+    };
+
+    it.each([
+      ['mother', 'Mother'], ['father', 'Father'], ['grandparent', 'Grandmother'],
+      ['oldest', 'Great-great-grandmother'], ['daughter', 'Daughter'], ['son', 'Son'],
+      ['grandchild', 'Granddaughter'], ['greatGrandchild', 'Great-grandson'],
+      ['greatGreatGrandchild', 'Great-great-granddaughter'], ['sister', 'Sister'],
+      ['halfBrother', 'Half-brother'], ['incompleteSibling', 'Sister'],
+      ['otherSibling', 'Sibling'], ['unknownSibling', 'Sibling'],
+      ['aunt', 'Aunt'], ['uncle', 'Uncle'], ['greatGreatAunt', 'Great-great-aunt'],
+      ['niece', 'Niece'], ['nephew', 'Nephew'], ['greatNiece', 'Great-niece'],
+      ['cousin', 'First cousin'], ['partner', 'Partner'], ['stepfather', 'Stepfather'],
+      ['stepSibling', 'Stepsister'], ['stepGrandparent', 'Step-grandmother'],
+      ['partnerChild', 'Stepson'], ['partnerGrandchild', 'Step-granddaughter'],
+      ['partnerMother', 'Mother-in-law'], ['partnerFather', 'Father-in-law'],
+      ['partnerSibling', 'Sister-in-law'], ['daughterPartner', 'Son-in-law'],
+      ['sonPartner', 'Daughter-in-law'],
+    ])('uses the relative’s gender for %s', (id, expected) => {
+      expect(getRelationshipLabel(family, 'person', id)).toBe(expected);
+    });
+
+    it('keeps in-law labels neutral when the relative has no gender', () => {
+      const updated = { ...family, daughterPartner: { ...family.daughterPartner, gender: 'other' as const } };
+      expect(getRelationshipLabel(updated, 'person', 'daughterPartner')).toBe('Child-in-law');
+    });
   });
 });

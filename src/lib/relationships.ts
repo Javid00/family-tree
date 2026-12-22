@@ -115,25 +115,42 @@ function ordinal(value: number): string {
 function generationName(depth: number, ancestor: boolean): string {
   if (depth <= 1) return ancestor ? 'Parent' : 'Child';
   if (depth === 2) return ancestor ? 'Grandparent' : 'Grandchild';
-  return `${'Great-'.repeat(depth - 2)}grand${ancestor ? 'parent' : 'child'}`;
+  return `Great-${'great-'.repeat(depth - 3)}grand${ancestor ? 'parent' : 'child'}`;
 }
 
-function cousinLabel(fromDepth: number, toDepth: number, target: Person): string {
+function cousinLabel(fromDepth: number, toDepth: number): string {
   if (Math.min(fromDepth, toDepth) === 1) {
     if (toDepth < fromDepth) {
       const greats = fromDepth - 2;
-      const role = target.gender === 'female' ? 'Aunt' : target.gender === 'male' ? 'Uncle' : 'Aunt/uncle';
-      return `${'Great-'.repeat(greats)}${role}`;
+      return greats ? `Great-${'great-'.repeat(greats - 1)}aunt/uncle` : 'Aunt/uncle';
     }
     const greats = toDepth - 2;
-    const role = target.gender === 'female' ? 'Niece' : target.gender === 'male' ? 'Nephew' : 'Niece/nephew';
-    return `${'Great-'.repeat(greats)}${role}`;
+    return greats ? `Great-${'great-'.repeat(greats - 1)}niece/nephew` : 'Niece/nephew';
   }
 
   const degree = Math.min(fromDepth, toDepth) - 1;
   const removed = Math.abs(fromDepth - toDepth);
   const removal = removed === 1 ? 'once' : removed === 2 ? 'twice' : `${removed} times`;
   return `${ordinal(degree)} cousin${removed ? ` ${removal} removed` : ''}`;
+}
+
+const genderedTerms: Record<string, { female: string; male: string }> = {
+  parent: { female: 'mother', male: 'father' },
+  child: { female: 'daughter', male: 'son' },
+  grandparent: { female: 'grandmother', male: 'grandfather' },
+  grandchild: { female: 'granddaughter', male: 'grandson' },
+  sibling: { female: 'sister', male: 'brother' },
+  'aunt/uncle': { female: 'aunt', male: 'uncle' },
+  'niece/nephew': { female: 'niece', male: 'nephew' },
+};
+
+function genderedRelationship(relationship: string, gender: Person['gender']): string {
+  if (gender !== 'female' && gender !== 'male') return relationship;
+  const result = relationship.replace(/\b(?:grandparent|grandchild|parent|child|sibling|aunt\/uncle|niece\/nephew)\b/gi, (match) => {
+    const term = genderedTerms[match.toLowerCase()][gender];
+    return match[0] === match[0].toUpperCase() ? `${term[0].toUpperCase()}${term.slice(1)}` : term;
+  });
+  return result.replace(/^Step-(mother|father|daughter|son|sister|brother)$/, 'Step$1');
 }
 
 function createRelationshipResolver(map: PeopleMap): (fromId: string, toId: string) => string | null {
@@ -186,9 +203,14 @@ function createRelationshipResolver(map: PeopleMap): (fromId: string, toId: stri
     if (from.parentIds.includes(toId)) return 'Parent';
     if (to.parentIds.includes(fromId)) return 'Child';
 
-    const sharedParents = dedupeIds(from.parentIds)
-      .filter((parentId) => to.parentIds.includes(parentId) && Boolean(map[parentId]));
-    if (sharedParents.length) return sharedParents.length === 1 ? 'Half-sibling' : 'Sibling';
+    const fromParents = dedupeIds(from.parentIds).filter((parentId) => Boolean(map[parentId]));
+    const toParents = dedupeIds(to.parentIds).filter((parentId) => Boolean(map[parentId]));
+    const sharedParents = fromParents.filter((parentId) => toParents.includes(parentId));
+    if (sharedParents.length) {
+      const differentParents = fromParents.some((id) => !toParents.includes(id))
+        && toParents.some((id) => !fromParents.includes(id));
+      return sharedParents.length === 1 && differentParents ? 'Half-sibling' : 'Sibling';
+    }
 
     const fromAncestors = ancestorsOf(fromId);
     const toAncestors = ancestorsOf(toId);
@@ -214,7 +236,7 @@ function createRelationshipResolver(map: PeopleMap): (fromId: string, toId: stri
     const [ancestorId, fromDepth] = commonAncestors[0];
     const toDepth = toAncestors.get(ancestorId);
     if (toDepth === undefined) return null;
-    return cousinLabel(fromDepth, toDepth, to);
+    return cousinLabel(fromDepth, toDepth);
   }
 
   function stepRelationship(fromId: string, toId: string): string | null {
@@ -271,10 +293,11 @@ function createRelationshipResolver(map: PeopleMap): (fromId: string, toId: stri
   }
 
   return (fromId, toId) => {
-    const blood = bloodRelationship(fromId, toId);
-    if (blood) return blood;
-    if (partners(fromId).some((partner) => partner.id === toId)) return 'Partner';
-    return stepRelationship(fromId, toId) ?? inLawRelationship(fromId, toId);
+    const relationship = bloodRelationship(fromId, toId)
+      ?? (partners(fromId).some((partner) => partner.id === toId) ? 'Partner' : null)
+      ?? stepRelationship(fromId, toId)
+      ?? inLawRelationship(fromId, toId);
+    return relationship ? genderedRelationship(relationship, map[toId]?.gender) : null;
   };
 }
 

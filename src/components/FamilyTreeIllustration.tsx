@@ -2,14 +2,9 @@ type FamilyTreeIllustrationProps = {
   className?: string;
 };
 
-export function FamilyTreeIllustration({ className = '' }: FamilyTreeIllustrationProps) {
+export function FamilyTreeScenery() {
   return (
-    <svg
-      className={`family-tree-art ${className}`.trim()}
-      viewBox="0 0 480 330"
-      role="img"
-      aria-label="Illustration of relatives connected across generations"
-    >
+    <>
       <circle className="family-tree-canopy family-tree-canopy--one" cx="178" cy="111" r="77" />
       <circle className="family-tree-canopy family-tree-canopy--two" cx="300" cy="101" r="91" />
       <circle className="family-tree-canopy family-tree-canopy--three" cx="238" cy="79" r="71" />
@@ -27,6 +22,19 @@ export function FamilyTreeIllustration({ className = '' }: FamilyTreeIllustratio
         <ellipse cx="124" cy="86" rx="8" ry="15" transform="rotate(-48 124 86)" />
         <ellipse cx="355" cy="111" rx="8" ry="15" transform="rotate(48 355 111)" />
       </g>
+    </>
+  );
+}
+
+export function FamilyTreeIllustration({ className = '' }: FamilyTreeIllustrationProps) {
+  return (
+    <svg
+      className={`family-tree-art ${className}`.trim()}
+      viewBox="0 0 480 330"
+      role="img"
+      aria-label="Illustration of relatives connected across generations"
+    >
+      <FamilyTreeScenery />
       <g className="family-avatar family-avatar--sage" transform="translate(143 96)">
         <circle className="family-avatar__halo" r="29" />
         <circle className="family-avatar__head" cy="-7" r="7" />

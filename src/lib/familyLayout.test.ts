@@ -1,102 +1,82 @@
 import { describe, expect, it } from 'vitest';
-import { layoutFocusedPeople } from './familyLayout';
+import {
+  createFamilyGraph, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
+  PERSON_NODE_WIDTH, visibleFamilyIds,
+} from './familyLayout';
 import type { Person } from '../types';
 
-const people: Person[] = [
-  {
-    id: 'selected',
-    name: 'Selected Person',
-    birthDate: '1980-01-01',
-    parentIds: ['older-parent', 'younger-parent'],
-    partnerIds: ['partner'],
-    createdBy: 'user',
-  },
-  {
-    id: 'older-parent',
-    name: 'Older Parent',
-    birthDate: '1950-01-01',
-    parentIds: [],
-    partnerIds: [],
-    createdBy: 'user',
-  },
-  {
-    id: 'younger-parent',
-    name: 'Younger Parent',
-    birthDate: '1955-01-01',
-    parentIds: [],
-    partnerIds: [],
-    createdBy: 'user',
-  },
-  {
-    id: 'partner',
-    name: 'Partner',
-    birthDate: '1982-01-01',
-    parentIds: [],
-    partnerIds: ['selected'],
-    createdBy: 'user',
-  },
-  {
-    id: 'sibling',
-    name: 'Sibling',
-    birthDate: '1978-01-01',
-    parentIds: ['older-parent', 'younger-parent'],
-    partnerIds: [],
-    createdBy: 'user',
-  },
-  {
-    id: 'child',
-    name: 'Child',
-    birthDate: '2005-01-01',
-    parentIds: ['selected'],
-    partnerIds: [],
-    createdBy: 'user',
-  },
-  {
-    id: 'unrelated',
-    name: 'Unrelated Person',
-    birthDate: '1990-01-01',
-    parentIds: [],
-    partnerIds: [],
-    createdBy: 'user',
-  },
-];
-
-function groupIdFor(personId: string): string {
-  return `group-${personId === 'partner' ? 'selected' : personId}`;
+function person(id: string, parentIds: string[] = [], partnerIds: string[] = []): Person {
+  return { id, name: id, parentIds, partnerIds, createdBy: 'user' };
 }
 
-const partnerGroups = new Map([
-  ['group-selected', [people[0], people[3]]],
-  ['group-older-parent', [people[1]]],
-  ['group-younger-parent', [people[2]]],
-  ['group-sibling', [people[4]]],
-  ['group-child', [people[5]]],
-  ['group-unrelated', [people[6]]],
-]);
-const groupIdForPerson = new Map(people.map((person) => [person.id, groupIdFor(person.id)]));
+describe('family tree layout', () => {
+  it('uses recorded relationships, deduplicates people, and positions generations and multiple partners', () => {
+    const graph = createFamilyGraph([
+      person('grandparent'), person('parent', ['grandparent'], ['partner-a', 'partner-b']),
+      person('partner-a'), person('partner-b'), person('sibling', ['grandparent']),
+      person('child', ['parent', 'partner-a', 'parent', 'missing']),
+      person('child', ['parent', 'partner-a', 'parent', 'missing']), person('unrelated'),
+    ]);
+    const positions = layoutFamily(graph);
 
-describe('layoutFocusedPeople', () => {
-  it('centers the selected person and places relatives by generation and age', () => {
-    const { positions, visiblePersonIds } = layoutFocusedPeople(
-      people,
-      partnerGroups,
-      groupIdForPerson,
-      'selected',
-    );
-    const selected = positions.get('selected');
-    const partner = positions.get('partner');
-    const olderParent = positions.get('older-parent');
-    const youngerParent = positions.get('younger-parent');
-    const sibling = positions.get('sibling');
-    const child = positions.get('child');
+    expect(positions.size).toBe(7);
+    expect(graph.parents.get('child')).toEqual(new Set(['parent', 'partner-a']));
+    expect(graph.partners.get('partner-a')).toEqual(new Set(['parent']));
+    expect(positions.get('grandparent')!.y).toBeLessThan(positions.get('parent')!.y);
+    expect(positions.get('parent')!.y).toBe(positions.get('partner-a')!.y);
+    expect(positions.get('parent')!.y).toBe(positions.get('partner-b')!.y);
+    expect(positions.get('child')!.y).toBeGreaterThan(positions.get('parent')!.y);
+    expect(immediateFamilyIds(graph, 'parent')).toEqual(new Set([
+      'grandparent', 'sibling', 'child', 'partner-a', 'partner-b',
+    ]));
+  });
 
-    expect(selected).toEqual({ x: -78, y: -62 });
-    expect(partner?.y).toBe(selected?.y);
-    expect(olderParent?.y).toBeLessThan(selected?.y ?? 0);
-    expect(olderParent?.x).toBeLessThan(youngerParent?.x ?? 0);
-    expect(sibling?.y).toBe(selected?.y);
-    expect(sibling?.x).toBeLessThan(selected?.x ?? 0);
-    expect(child?.y).toBeGreaterThan(selected?.y ?? 0);
-    expect(visiblePersonIds.has('unrelated')).toBe(false);
+  it('collapses descendants without hiding disconnected people and reveals a searched descendant and its ancestors', () => {
+    const graph = createFamilyGraph([
+      person('a'), person('b'), person('child', ['a', 'b']),
+      person('grandchild', ['child']), person('other'),
+    ]);
+    expect(visibleFamilyIds(graph, new Set(['a']), null)).toEqual(new Set(['a', 'b', 'other']));
+    expect(visibleFamilyIds(graph, new Set(['a']), 'grandchild'))
+      .toEqual(new Set(['a', 'b', 'child', 'grandchild', 'other']));
+    expect(visibleFamilyIds(graph, new Set(), null)).toEqual(new Set(graph.byId.keys()));
+  });
+
+  it('orders multiple partners towards their shared children to reduce crossing branches', () => {
+    const graph = createFamilyGraph([
+      person('central', [], ['first', 'second']), person('first'), person('second'),
+      person('first-child', ['central', 'first']), person('second-child', ['central', 'second']),
+    ]);
+    const positions = layoutFamily(graph);
+    const partnersOrder = positions.get('first')!.x - positions.get('second')!.x;
+    const childrenOrder = positions.get('first-child')!.x - positions.get('second-child')!.x;
+    expect(partnersOrder * childrenOrder).toBeGreaterThan(0);
+    const centerX = positions.get('central')!.x;
+    expect(centerX).toBeGreaterThan(Math.min(positions.get('first')!.x, positions.get('second')!.x));
+    expect(centerX).toBeLessThan(Math.max(positions.get('first')!.x, positions.get('second')!.x));
+  });
+
+  it('terminates on cyclic parent records', () => {
+    const graph = createFamilyGraph([person('a', ['b']), person('b', ['a']), person('other')]);
+    expect(visibleFamilyIds(graph, new Set(['a']), 'a')).toEqual(new Set(['a', 'b', 'other']));
+  });
+
+  it('positions hundreds of people without overlapping nodes', () => {
+    const records = Array.from({ length: 300 }, (_, i) =>
+      person(String(i), i ? [String(Math.floor((i - 1) / 2))] : []));
+    const graph = createFamilyGraph(records);
+    const positions = layoutFamily(graph);
+    const overlaps: string[] = [];
+    expect(positions.size).toBe(records.length);
+    for (let i = 0; i < records.length; i += 1) {
+      const current = positions.get(String(i))!;
+      if (i) expect(current.y).toBeGreaterThan(positions.get(String(Math.floor((i - 1) / 2)))!.y);
+      for (let j = 0; j < i; j += 1) {
+        const other = positions.get(String(j))!;
+        if (Math.abs(current.x - other.x) < PERSON_NODE_WIDTH
+          && Math.abs(current.y - other.y) < PERSON_NODE_HEIGHT) overlaps.push(`${i}:${j}`);
+      }
+    }
+    expect(overlaps).toEqual([]);
   });
 });

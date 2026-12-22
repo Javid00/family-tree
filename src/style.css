@@ -89,9 +89,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .request-status p { margin: 0; }
 .access-action-row { flex-wrap: wrap; }
 .button-pair { display: flex; gap: 6px; }
-.workspace { min-height: calc(100vh - 130px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
-.tree-canvas { position: relative; height: calc(100vh - 130px); min-height: 400px; background: #f7f9fc; }
-.calculated-edge-legend { position: absolute; z-index: 5; top: 12px; left: 12px; max-width: min(520px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid #c9d1df; border-radius: 8px; background: rgb(255 255 255 / 94%); color: #465779; font-size: .78rem; pointer-events: none; }
+.workspace { min-height: calc(100vh - 130px); display: grid; grid-template-columns: minmax(0, 1fr); }
+.workspace--with-panel { grid-template-columns: minmax(0, 1fr) 360px; }
+.tree-canvas { position: relative; display: flex; flex-direction: column; height: calc(100vh - 130px); min-height: 400px; background: linear-gradient(140deg, #f8f4e9, #eef2e9); }
+.tree-canvas > .react-flow { order: 2; flex: 1 1 0; min-height: 0; height: 0 !important; }
+.interactive-tree-art { display: block; overflow: visible; pointer-events: none; }
+.interactive-tree-scenery .family-tree-branch, .interactive-tree-scenery .family-tree-root { opacity: .2; }
+.interactive-tree-branch { fill: none; stroke: #668663; stroke-linecap: round; stroke-width: 5; transition: opacity .2s ease; }
+.interactive-tree-branch--partner { stroke: #a96d66; stroke-width: 4; }
+.interactive-tree-branch.is-muted { opacity: .3; }
+.interactive-tree-branch.is-highlighted { stroke-width: 7; }
+.interactive-tree-branch.is-fading { opacity: 0; }
+.tree-branch-legend { order: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; background: rgb(255 253 248 / 92%); color: #203d31; font-size: .75rem; }
+.tree-branch-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.branch-key { width: 18px; height: 4px; border-radius: 4px; background: #668663; }
+.branch-key--partner { background: #a96d66; }
+.tree-toolbar { order: 3; display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 10px; background: rgb(255 253 248 / 92%); }
+.tree-toolbar button { min-height: 36px; border: 1px solid #c9d6c7; border-radius: 7px; padding: 6px 9px; background: rgb(255 253 248 / 96%); color: #203d31; box-shadow: 0 2px 6px rgb(40 61 46 / 10%); font-size: .78rem; }
+.tree-toolbar button:disabled { opacity: .55; cursor: not-allowed; }
+.react-flow__controls-button { width: 44px; height: 44px; }
 .person-panel { overflow-y: auto; min-height: 0; padding: 16px; background: white; border-left: 1px solid #d7deea; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; }
 .panel-heading h2 { margin: 0; }
@@ -129,16 +145,21 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .add-relative h3 { margin: 8px 0 0; }
 .add-relative label input[type="checkbox"] { width: 20px; min-height: 20px; display: inline-block; }
 
-.person-node { width: 156px; height: 124px; border: 0; border-radius: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 2px; box-shadow: none; }
-.person-node.selected { border: 0; background: transparent; box-shadow: none; }
-.node-portrait { position: relative; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; }
-.node-photo, .node-avatar { display: block; width: 46px; height: 46px; border: 2px solid #aeb9ca; border-radius: 50%; }
+.person-node { position: relative; width: 168px; height: 146px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 7px 8px; border: 1px solid #d5e0d1; border-radius: 14px; background: rgb(255 253 248 / 96%); box-shadow: 0 4px 14px rgb(40 61 46 / 13%); color: #203d31; }
+.person-details-trigger { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; min-height: 0; padding: 0; border: 0; background: transparent; color: inherit; }
+.person-node.immediate { border-color: #87a582; box-shadow: 0 0 0 2px rgb(102 134 99 / 18%), 0 4px 14px rgb(40 61 46 / 13%); }
+.person-node.selected { border-color: #356847; box-shadow: 0 0 0 3px rgb(53 104 71 / 25%), 0 5px 16px rgb(40 61 46 / 17%); }
+.node-portrait { position: relative; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; }
+.node-photo, .node-avatar { display: block; width: 48px; height: 48px; border: 2px solid #fffdf8; border-radius: 50%; box-shadow: 0 2px 6px rgb(40 61 46 / 20%); }
 .node-photo { object-fit: cover; }
-.node-avatar { display: grid; place-items: center; background: #dce6f7; font-size: .82rem; font-weight: 800; }
-.node-edge-handle { width: 1px !important; height: 1px !important; min-width: 1px; border: 0 !important; background: transparent !important; opacity: 0; }
-.person-node.selected .node-photo, .person-node.selected .node-avatar { border-color: #2457a7; box-shadow: 0 0 0 3px rgb(36 87 167 / 22%); }
-.person-node strong { max-width: 152px; overflow: hidden; font-size: .82rem; line-height: 1.15; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.person-node small { max-width: 152px; overflow: hidden; color: #5a6678; font-size: .7rem; line-height: 1.1; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.node-avatar { display: grid; place-items: center; background: #e8efdf; color: #426d51; font-size: .82rem; font-weight: 800; }
+.person-node.selected .node-photo, .person-node.selected .node-avatar { border-color: #356847; }
+.person-node strong { display: -webkit-box; max-width: 150px; overflow: hidden; font-size: .82rem; line-height: 1.15; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.person-node small { max-width: 150px; overflow: hidden; color: #5a6678; font-size: .7rem; line-height: 1.1; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.react-flow__node-person { animation: tree-node-enter .2s ease; }
+@keyframes tree-node-enter { from { opacity: 0; } to { opacity: 1; } }
+.branch-toggle { position: absolute; z-index: 2; bottom: -22px; left: calc(50% - 22px); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #356847; }
+.branch-toggle span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #87a582; border-radius: 50%; background: #fffdf8; box-shadow: 0 2px 5px rgb(40 61 46 / 15%); font-size: 17px; line-height: 1; }
 
 .search { position: relative; }
 .search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -149,6 +170,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .muted { color: #67738a; padding: 10px; }
 .empty-state { width: min(420px, calc(100vw - 40px)); margin: 80px auto; padding: 24px; align-self: start; }
 .empty-state form { display: grid; gap: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node-person { animation: none; transition: none !important; }
+  .interactive-tree-branch { transition: none; }
+}
 
 @media (max-width: 700px) {
   .app-shell { height: auto; min-height: 100vh; }
@@ -162,7 +188,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .tree-picker, .topbar .search, .signed-in-as { grid-column: 1 / -1; }
   .tree-picker { grid-row: 2; }
   .topbar .search, .signed-in-as { grid-row: 3; }
-  .workspace { min-height: 0; grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
+  .workspace, .workspace--with-panel { min-height: 0; grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
   .tree-canvas { height: 55vh; min-height: 320px; }
   .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
   .calculated-relatives li { grid-template-columns: 1fr; }
@@ -189,9 +215,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .tree-picker select, .inline-form input, .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button,
   .app-tabs button, .inline-form button, .access-list button, .access-action-row button,
   .search-results button { background: #202d40; color: #eef3ff; border-color: #64718a; }
-  .tree-canvas { background: #141d2b; }
-  .person-node, .person-node.selected { background: transparent; }
-  .person-node.selected .node-photo, .person-node.selected .node-avatar { border-color: #77a7ff; box-shadow: 0 0 0 3px rgb(119 167 255 / 24%); }
+  .tree-canvas { background: linear-gradient(140deg, #18251f, #101827); }
+  .interactive-tree-art .family-tree-canopy { opacity: .16; }
+  .interactive-tree-scenery .family-tree-branch, .interactive-tree-scenery .family-tree-root, .interactive-tree-branch--parent { stroke: #a7bf91; }
+  .tree-branch-legend { background: rgb(27 37 31 / 94%); color: #edf5e6; }
+  .branch-key--parent { background: #a7bf91; }
+  .tree-toolbar { background: #1b251f; }
+  .tree-toolbar button { background: #1d3025; border-color: #55725a; color: #edf5e6; }
+  .person-node { background: #1d3025; border-color: #4a6650; color: #edf5e6; }
+  .person-node.immediate { border-color: #8daf8a; }
+  .person-node.selected { border-color: #b6d4ad; box-shadow: 0 0 0 3px rgb(182 212 173 / 28%); }
+  .person-node.selected .node-photo, .person-node.selected .node-avatar { border-color: #b6d4ad; }
+  .branch-toggle span { background: #1d3025; border-color: #8daf8a; color: #edf5e6; }
   .person-node small { color: #bbc6d8; }
   .panel-avatar, .node-avatar { background: #354766; color: #eef3ff; }
   .search-results button:hover { background: #29374b; }
@@ -199,7 +234,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .calculated-relatives li { border-color: #39465a; }
   .person-details-form { border-color: #39465a; }
   .photo-editor > p { color: #bbc6d8; }
-  .calculated-edge-legend { border-color: #4a5870; background: rgb(27 37 53 / 94%); color: #c4d2e8; }
   .relationship-editor { border-color: #39465a; }
   .relationship-editor > p { color: #bbc6d8; }
   .inline-form { border-color: #39465a; }
