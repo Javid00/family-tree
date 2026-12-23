@@ -1,17 +1,17 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Person } from '../types';
 import { PersonPanel } from './PersonPanel';
 
-const mocks = vi.hoisted(() => ({ useAuth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), createPerson: vi.fn(), addLink: vi.fn() }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: mocks.useAuth }));
 vi.mock('../lib/db', () => ({
   validatePerson: vi.fn(() => null),
   validatePhoto: vi.fn(),
-  createPerson: vi.fn(),
+  createPerson: mocks.createPerson,
   uploadPhoto: vi.fn(),
-  addLink: vi.fn(),
+  addLink: mocks.addLink,
   removeLink: vi.fn(),
   updatePersonDetails: vi.fn(),
   deletePerson: vi.fn(),
@@ -29,9 +29,13 @@ const person: Person = {
 
 describe('PersonPanel member profile permissions', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     mocks.useAuth.mockReturnValue({ user: { id: 'tree-member' }, admin: false });
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it('lets a non-admin tree member edit another member’s person profile without granting deletion', () => {
     render(
@@ -47,7 +51,38 @@ describe('PersonPanel member profile permissions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit person' }));
     expect(screen.getByLabelText('First name')).toBeTruthy();
+    expect((screen.getByLabelText('Gender') as HTMLSelectElement).required).toBe(false);
     expect(screen.queryByRole('button', { name: 'Delete person' })).toBeNull();
+  });
+
+  it('requires and saves gender when creating a relative', async () => {
+    mocks.createPerson.mockResolvedValue({ ...person, id: 'new-person', name: 'Alex Relative', gender: 'other' });
+    mocks.addLink.mockResolvedValue(undefined);
+    render(<PersonPanel
+      person={person}
+      people={[person]}
+      treeId="tree-id"
+      canManageTree={false}
+      onPeopleChanged={async () => true}
+      onClose={() => undefined}
+    />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Create a new person' }));
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Alex' } });
+    const gender = screen.getByLabelText('Gender') as HTMLSelectElement;
+    expect(gender.required).toBe(true);
+    fireEvent.submit(gender.closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain('Gender is required.');
+    expect(mocks.createPerson).not.toHaveBeenCalled();
+
+    fireEvent.change(gender, { target: { value: 'other' } });
+    fireEvent.submit(gender.closest('form')!);
+    await waitFor(() => expect(mocks.createPerson).toHaveBeenCalledWith('tree-id', expect.objectContaining({
+      firstName: 'Alex', gender: 'other',
+    })));
+    await waitFor(() => expect(mocks.addLink).toHaveBeenCalledWith({
+      treeId: 'tree-id', kind: 'partner', a: 'person-id', b: 'new-person',
+    }));
+    await waitFor(() => expect(gender.value).toBe(''));
   });
 
   it('updates calculated relationship labels when a relative’s gender changes', () => {
@@ -66,5 +101,52 @@ describe('PersonPanel member profile permissions', () => {
 
     rerender(<PersonPanel {...props} people={[child, { ...parent, gender: 'male' }]} />);
     expect(within(relatives).getByText('Father')).toBeTruthy();
+  });
+
+  it('focuses the mobile details sheet and restores focus when it closes', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const props = {
+      person,
+      people: [person],
+      treeId: 'tree-id',
+      canManageTree: false,
+      onPeopleChanged: async () => true,
+      onClose: () => undefined,
+    };
+    const { rerender, unmount } = render(<PersonPanel {...props} />);
+    const panel = screen.getByRole('complementary', { name: `Details for ${person.name}` });
+    expect(document.activeElement).toBe(panel);
+
+    panel.scrollTop = 100;
+    rerender(<PersonPanel {...props} person={{ ...person, id: 'other', name: 'Another person' }} />);
+    expect(panel.scrollTop).toBe(0);
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    trigger.remove();
+  });
+
+  it('returns mobile focus to the tree workspace after closing a profile opened from a person', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const tree = document.createElement('div');
+    tree.className = 'tree-canvas';
+    tree.tabIndex = -1;
+    const trigger = document.createElement('button');
+    tree.appendChild(trigger);
+    document.body.appendChild(tree);
+    trigger.focus();
+    const { unmount } = render(<PersonPanel
+      person={person}
+      people={[person]}
+      treeId="tree-id"
+      canManageTree={false}
+      onPeopleChanged={async () => true}
+      onClose={() => undefined}
+    />);
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(tree));
+    tree.remove();
   });
 });

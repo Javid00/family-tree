@@ -100,13 +100,17 @@ export function subscribePeople(treeId: string, callback: (people: Person[]) => 
   };
 }
 
-export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds'>): Promise<Person> {
+export async function createPerson(
+  treeId: string,
+  input: Omit<Person, 'id' | 'createdBy' | 'createdAt' | 'parentIds' | 'partnerIds' | 'gender'> & { gender: NonNullable<Person['gender']> },
+): Promise<Person> {
   const [fallbackFirstName, ...fallbackLastName] = input.name.trim().split(/\s+/);
   const firstName = input.firstName?.trim() ?? fallbackFirstName;
   const lastName = input.lastName?.trim() ?? fallbackLastName.join(' ');
   const name = [firstName, lastName].filter(Boolean).join(' ');
   const validation = validatePerson({ ...input, name, firstName, lastName, parentIds: [], partnerIds: [] });
   if (validation) throw new Error(validation);
+  if (!input.gender) throw new Error('Gender is required.');
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error('Sign in is required.');
 
@@ -121,7 +125,7 @@ export async function createPerson(treeId: string, input: Omit<Person, 'id' | 'c
       death_date: input.deathDate || null,
       city: input.city?.trim() || null,
       country: input.country?.trim() || null,
-      gender: input.gender || null,
+      gender: input.gender,
       photo_url: input.photoURL || null,
       notes: input.notes || null,
       parent_ids: [],

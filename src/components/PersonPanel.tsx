@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import type { Person } from '../types';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { Gender, Person } from '../types';
 import { getCalculatedRelationships, getPotentialSurnameMatches, validateParentLink } from '../lib/relationships';
 import { validatePerson, validatePhoto, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
+import { GenderSelect } from './GenderSelect';
 
 type Props = {
   person: Person;
@@ -58,6 +59,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const [newPerson, setNewPerson] = useState(false);
   const [newFirstName, setNewFirstName] = useState('');
   const [newLastName, setNewLastName] = useState('');
+  const [newGender, setNewGender] = useState<Gender | ''>('');
   const [birthDate, setBirthDate] = useState('');
   const [deathDate, setDeathDate] = useState('');
   const [removingRelationship, setRemovingRelationship] = useState<string | null>(null);
@@ -69,13 +71,34 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const [detailsLastName, setDetailsLastName] = useState('');
   const [detailsCity, setDetailsCity] = useState('');
   const [detailsCountry, setDetailsCountry] = useState('');
-  const [detailsGender, setDetailsGender] = useState<'' | 'female' | 'male' | 'other'>('');
+  const [detailsGender, setDetailsGender] = useState<Gender | ''>('');
   const [detailsNotes, setDetailsNotes] = useState('');
   const [photoChoices, setPhotoChoices] = useState<PhotoChoice[]>([]);
   const [photoPreviewURL, setPhotoPreviewURL] = useState('');
   const [manualPhotoFile, setManualPhotoFile] = useState<File | null>(null);
   const [detectingFaces, setDetectingFaces] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 700px)').matches) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !panel.contains(active)) {
+      const tree = active.closest('.tree-canvas');
+      previousFocusRef.current = tree instanceof HTMLElement ? tree : active;
+    }
+    panel.scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  }, [person.id]);
+
+  useEffect(() => () => {
+    const previous = previousFocusRef.current;
+    window.requestAnimationFrame(() => {
+      if (previous?.isConnected && document.activeElement === document.body) previous.focus({ preventScroll: true });
+    });
+  }, []);
 
   useEffect(() => {
     setEditingDetails(false);
@@ -254,15 +277,17 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     try {
       let otherId = existingId;
       if (newPerson) {
+        if (!newGender) throw new Error('Gender is required.');
         const name = [newFirstName.trim(), newLastName.trim()].filter(Boolean).join(' ');
         const validation = validatePerson({
-          name, firstName: newFirstName, lastName: newLastName, birthDate, deathDate, parentIds: [], partnerIds: [],
+          name, firstName: newFirstName, lastName: newLastName, gender: newGender, birthDate, deathDate, parentIds: [], partnerIds: [],
         });
         if (validation) throw new Error(validation);
         created = await createPerson(treeId, {
           name,
           firstName: newFirstName.trim(),
           lastName: newLastName.trim(),
+          gender: newGender,
           birthDate: birthDate || undefined,
           deathDate: deathDate || undefined,
         });
@@ -296,6 +321,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       setMessage(refreshed ? 'Relationship added.' : 'Relationship added, but the tree could not be refreshed.');
       setNewFirstName('');
       setNewLastName('');
+      setNewGender('');
       setBirthDate('');
       setDeathDate('');
       setExistingId('');
@@ -383,7 +409,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const potentialSurnameMatches = getPotentialSurnameMatches(map, person.id);
 
   return (
-    <aside className="person-panel" aria-label={`Details for ${person.name}`}>
+    <aside ref={panelRef} className="person-panel" aria-label={`Details for ${person.name}`} tabIndex={-1}>
       <div className="panel-heading">
         <h2>{person.name}</h2>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Close details">×</button>
@@ -410,12 +436,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
           <label>First name<input value={detailsFirstName} onChange={(event) => setDetailsFirstName(event.target.value)} maxLength={100} required /></label>
           <label>Last name<input value={detailsLastName} onChange={(event) => setDetailsLastName(event.target.value)} maxLength={100} /></label>
           <label>Gender
-            <select value={detailsGender} onChange={(event) => setDetailsGender(event.target.value as '' | 'female' | 'male' | 'other')}>
-              <option value="">Not specified</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="other">Other</option>
-            </select>
+            <GenderSelect value={detailsGender} onChange={setDetailsGender} />
           </label>
           <label>Birth date<input type="date" value={detailsBirthDate} onChange={(event) => setDetailsBirthDate(event.target.value)} /></label>
           <label>Death date<input type="date" value={detailsDeathDate} onChange={(event) => setDetailsDeathDate(event.target.value)} /></label>
@@ -542,6 +563,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
           <>
             <label>First name<input value={newFirstName} onChange={(event) => setNewFirstName(event.target.value)} maxLength={100} required /></label>
             <label>Last name<input value={newLastName} onChange={(event) => setNewLastName(event.target.value)} maxLength={100} /></label>
+            <label>Gender<GenderSelect value={newGender} onChange={setNewGender} required /></label>
             <label>Birth date<input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /></label>
             <label>Death date<input type="date" value={deathDate} onChange={(event) => setDeathDate(event.target.value)} /></label>
           </>

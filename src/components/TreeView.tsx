@@ -238,7 +238,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   const selectedChildren = selectedId ? graph.children.get(selectedId) : undefined;
 
   return (
-    <div className="tree-canvas" aria-label="Interactive family tree">
+    <div className="tree-canvas" role="region" aria-label="Interactive family tree" tabIndex={-1}>
       {hasBranches && (
         <div className="tree-branch-legend" aria-label="Branch key">
           <span><i className="branch-key branch-key--parent" aria-hidden="true" />Parent and child</span>

@@ -1,3 +1,5 @@
+export type Gender = 'female' | 'male' | 'other';
+
 export type Person = {
   id: string;
   name: string;
@@ -7,7 +9,7 @@ export type Person = {
   deathDate?: string;
   city?: string;
   country?: string;
-  gender?: 'female' | 'male' | 'other';
+  gender?: Gender;
   photoURL?: string;
   notes?: string;
   parentIds: string[];

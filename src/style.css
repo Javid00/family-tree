@@ -19,7 +19,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .auth-card form { display: grid; gap: 14px; }
 .auth-card h1 { margin: 0 0 4px; }
 .auth-card label, .person-panel label, .empty-state label { display: grid; gap: 6px; font-weight: 700; }
-.auth-card input, .person-panel input, .person-panel select, .empty-state input { width: 100%; border: 1px solid #9ba8bc; border-radius: 8px; padding: 10px 12px; background: white; color: inherit; }
+.auth-card input, .person-panel input, .person-panel select, .person-panel textarea, .empty-state input, .empty-state select { width: 100%; border: 1px solid #9ba8bc; border-radius: 8px; padding: 10px 12px; background: white; color: inherit; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button { border: 1px solid #98a4b7; border-radius: 8px; background: white; padding: 8px 12px; }
 .segmented .active { background: #17233c; color: white; border-color: #17233c; }
@@ -92,6 +92,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .workspace { min-height: calc(100vh - 130px); display: grid; grid-template-columns: minmax(0, 1fr); }
 .workspace--with-panel { grid-template-columns: minmax(0, 1fr) 360px; }
 .tree-canvas { position: relative; display: flex; flex-direction: column; height: calc(100vh - 130px); min-height: 400px; background: linear-gradient(140deg, #f8f4e9, #eef2e9); }
+.tree-canvas:focus-visible { outline: 3px solid #4b79d1; outline-offset: -3px; }
 .tree-canvas > .react-flow { order: 2; flex: 1 1 0; min-height: 0; height: 0 !important; }
 .interactive-tree-art { display: block; overflow: visible; pointer-events: none; }
 .interactive-tree-scenery .family-tree-branch, .interactive-tree-scenery .family-tree-root { opacity: .2; }
@@ -105,7 +106,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .branch-key { width: 18px; height: 4px; border-radius: 4px; background: #668663; }
 .branch-key--partner { background: #a96d66; }
 .tree-toolbar { order: 3; display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 10px; background: rgb(255 253 248 / 92%); }
-.tree-toolbar button { min-height: 36px; border: 1px solid #c9d6c7; border-radius: 7px; padding: 6px 9px; background: rgb(255 253 248 / 96%); color: #203d31; box-shadow: 0 2px 6px rgb(40 61 46 / 10%); font-size: .78rem; }
+.tree-toolbar button { min-height: 44px; border: 1px solid #c9d6c7; border-radius: 7px; padding: 6px 9px; background: rgb(255 253 248 / 96%); color: #203d31; box-shadow: 0 2px 6px rgb(40 61 46 / 10%); font-size: .78rem; }
 .tree-toolbar button:disabled { opacity: .55; cursor: not-allowed; }
 .react-flow__controls-button { width: 44px; height: 44px; }
 .person-panel { overflow-y: auto; min-height: 0; padding: 16px; background: white; border-left: 1px solid #d7deea; }
@@ -139,7 +140,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .relationship-editor h3 { margin: 0 0 8px; }
 .relationship-editor ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .relationship-editor li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.relationship-editor li button { min-height: 34px; padding: 5px 10px; }
+.relationship-editor li button { min-height: 44px; padding: 5px 10px; }
 .relationship-editor > p { margin: 8px 0 0; color: #536176; font-size: .9rem; }
 .add-relative { display: grid; gap: 10px; padding-top: 8px; }
 .add-relative h3 { margin: 8px 0 0; }
@@ -177,22 +178,40 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 }
 
 @media (max-width: 700px) {
-  .app-shell { height: auto; min-height: 100vh; }
-  .auth-layout { grid-template-columns: 1fr; gap: 18px; max-width: 440px; }
-  .auth-story { padding: 8px 4px 0; }
-  .auth-story h2 { font-size: clamp(2.2rem, 12vw, 3.2rem); }
-  .auth-story > p:not(.family-eyebrow) { margin-top: 12px; font-size: .95rem; }
-  .auth-family-art { width: min(100%, 320px); margin: 0 auto -22px; }
-  .auth-card { width: 100%; padding: 24px; }
-  .topbar { grid-template-columns: 1fr auto; }
-  .tree-picker, .topbar .search, .signed-in-as { grid-column: 1 / -1; }
-  .tree-picker { grid-row: 2; }
-  .topbar .search, .signed-in-as { grid-row: 3; }
-  .workspace, .workspace--with-panel { min-height: 0; grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
-  .tree-canvas { height: 55vh; min-height: 320px; }
-  .person-panel { border-left: 0; border-top: 1px solid #d7deea; }
+  input, select, textarea { min-width: 0; max-width: 100%; font-size: 16px; }
+  .app-shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  .auth-page-family { align-items: start; padding: 16px; }
+  .auth-layout { grid-template-columns: 1fr; gap: 14px; max-width: 440px; }
+  .auth-story { display: grid; grid-template-columns: minmax(0, 1fr) clamp(76px, 25vw, 110px); gap: 4px 10px; align-items: center; padding: 0; }
+  .auth-story .family-eyebrow { grid-column: 1; margin: 0; font-size: .65rem; }
+  .auth-story h2 { grid-column: 1; font-size: clamp(1.7rem, 7vw, 2.1rem); }
+  .auth-story > p:not(.family-eyebrow) { grid-column: 1; margin: 0; font-size: .85rem; line-height: 1.4; }
+  .auth-family-art { grid-column: 2; grid-row: 1 / 4; width: 100%; margin: 0; }
+  .auth-card { width: 100%; padding: 20px; }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title signout" "tree tree" "context context"; gap: 8px; padding: 8px 12px; }
+  .topbar h1 { grid-area: title; }
+  .topbar > button { grid-area: signout; }
+  .tree-picker { grid-area: tree; display: flex; align-items: center; gap: 8px; }
+  .tree-picker label { flex: 0 0 auto; }
+  .tree-picker select { flex: 1; }
+  .topbar .search, .signed-in-as { grid-area: context; min-width: 0; }
+  .app-tabs { padding: 6px 12px; }
+  .app-tabs button { flex: 1; }
+  .workspace, .workspace--with-panel { display: flex; flex: 1 0 auto; flex-direction: column; min-height: 0; }
+  .tree-canvas { flex: 1 0 360px; height: auto; min-height: 360px; }
+  .tree-toolbar button { font-size: .9rem; }
+  .person-panel { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; max-height: 70vh; max-height: 70dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); border: 1px solid #d7deea; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 28px rgb(23 35 60 / 20%); overscroll-behavior: contain; }
+  .person-panel:focus-visible { outline: 3px solid #4b79d1; outline-offset: -3px; }
+  .person-panel .panel-heading { position: sticky; z-index: 1; top: -16px; gap: 12px; margin: -16px -16px 0; padding: 12px 16px; border-bottom: 1px solid #d7deea; border-radius: 16px 16px 0 0; background: inherit; }
+  .panel-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: 1.2rem; }
+  .panel-heading .icon-button { flex: 0 0 44px; }
+  .person-details-form textarea { width: 100%; }
   .calculated-relatives li { grid-template-columns: 1fr; }
+  .calculated-relatives li small { text-align: left; }
   .relationship-editor li { align-items: flex-start; }
+  .relationship-editor li span, .access-list li > span, .access-action-row > span { min-width: 0; overflow-wrap: anywhere; }
+  .button-pair { flex-wrap: wrap; }
+  .empty-state { margin: 24px auto; }
   .access-page { padding: 12px; }
   .family-welcome { grid-template-columns: 1fr; gap: 0; padding: 22px 22px 0; }
   .family-welcome-art { width: min(100%, 260px); margin-top: -6px; margin-bottom: -20px; }
@@ -211,7 +230,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .family-avatar__halo { fill: #1a2435; stroke: #1a2435; }
   .access-activation button:not(.primary) { background: #202d40; color: #eef3ff; border-color: #64718a; }
   .card, .topbar, .person-panel, .search-results, .app-tabs { background: #1a2435; border-color: #39465a; }
-  .auth-card input, .person-panel input, .person-panel select, .empty-state input, .search input,
+  .auth-card input, .person-panel input, .person-panel select, .person-panel textarea, .empty-state input, .empty-state select, .search input,
   .tree-picker select, .inline-form input, .segmented button, .auth-card button, .topbar button, .person-panel button, .empty-state button,
   .app-tabs button, .inline-form button, .access-list button, .access-action-row button,
   .search-results button { background: #202d40; color: #eef3ff; border-color: #64718a; }
@@ -222,6 +241,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .branch-key--parent { background: #a7bf91; }
   .tree-toolbar { background: #1b251f; }
   .tree-toolbar button { background: #1d3025; border-color: #55725a; color: #edf5e6; }
+  .person-panel .panel-heading { border-color: #39465a; }
   .person-node { background: #1d3025; border-color: #4a6650; color: #edf5e6; }
   .person-node.immediate { border-color: #8daf8a; }
   .person-node.selected { border-color: #b6d4ad; box-shadow: 0 0 0 3px rgb(182 212 173 / 28%); }

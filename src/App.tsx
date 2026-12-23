@@ -10,6 +10,7 @@ import { SearchBox } from './components/SearchBox';
 import { TreeView } from './components/TreeView';
 import { FamilyTreeIllustration } from './components/FamilyTreeIllustration';
 import { PersonPanel } from './components/PersonPanel';
+import { GenderSelect } from './components/GenderSelect';
 import { createPerson, fetchPeople, subscribePeople, validatePerson } from './lib/db';
 import {
   acceptTreeInvitation, createTreeRequest, inviteTreeMember, listAvailableTrees,
@@ -17,7 +18,7 @@ import {
   listPendingCreationRequests, listPendingJoinRequests, requestTreeAccess,
   reviewCreationRequest, reviewJoinRequest,
 } from './lib/trees';
-import type { Person, TreeAccessRequest, TreeInvitation, TreeSummary } from './types';
+import type { Gender, Person, TreeAccessRequest, TreeInvitation, TreeSummary } from './types';
 
 function TreePage() {
   const { user, admin } = useAuth();
@@ -36,6 +37,7 @@ function TreePage() {
   const [centerRequest, setCenterRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [treeName, setTreeName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [error, setError] = useState('');
@@ -121,16 +123,21 @@ function TreePage() {
     event.preventDefault();
     setError('');
     const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
-    const validation = validatePerson({ name, firstName, lastName, parentIds: [], partnerIds: [] });
+    const validation = validatePerson({ name, firstName, lastName, gender: gender || undefined, parentIds: [], partnerIds: [] });
     if (validation) {
       setError(validation);
       return;
     }
+    if (!gender) {
+      setError('Gender is required.');
+      return;
+    }
     if (!selectedTreeId) return;
     try {
-      const person = await createPerson(selectedTreeId, { name, firstName: firstName.trim(), lastName: lastName.trim() });
+      const person = await createPerson(selectedTreeId, { name, firstName: firstName.trim(), lastName: lastName.trim(), gender });
       setFirstName('');
       setLastName('');
+      setGender('');
       selectPerson(person.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to add person.');
@@ -364,6 +371,7 @@ function TreePage() {
               <form onSubmit={addFirst}>
                 <label>First name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={100} required /></label>
                 <label>Last name<input value={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={100} /></label>
+                <label>Gender<GenderSelect value={gender} onChange={setGender} required /></label>
                 {error && <div role="alert" className="error">{error}</div>}
                 <button className="primary" type="submit">Add person</button>
               </form>
