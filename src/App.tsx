@@ -119,6 +119,11 @@ function TreePage() {
     selectPerson(person.id);
   }
 
+  function selectTreePerson(id: string) {
+    if (window.matchMedia('(max-width: 700px)').matches) selectPerson(id);
+    else setSelectedId(id);
+  }
+
   async function addFirst(event: FormEvent) {
     event.preventDefault();
     setError('');
@@ -378,7 +383,7 @@ function TreePage() {
             </section>
           ) : (
             <>
-              <TreeView key={selectedTreeId} people={people} selectedId={selectedId} onSelect={setSelectedId} centerRequest={centerRequest} />
+              <TreeView key={selectedTreeId} people={people} selectedId={selectedId} onSelect={selectTreePerson} centerRequest={centerRequest} />
               {selected && <PersonPanel
                 person={selected}
                 people={people}

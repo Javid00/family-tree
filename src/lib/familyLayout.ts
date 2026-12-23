@@ -157,3 +157,26 @@ export function immediateFamilyIds(graph: FamilyGraph, selectedId: string | null
   result.delete(selectedId);
   return result;
 }
+
+export function familyFocusViewport(
+  positions: ReadonlyMap<string, { x: number; y: number }>,
+  selectedId: string,
+  relativeIds: Iterable<string>,
+  width: number,
+  height: number,
+): { x: number; y: number; zoom: number } | null {
+  const selected = positions.get(selectedId);
+  if (!selected || width <= 0 || height <= 0) return null;
+  const centerX = selected.x + PERSON_NODE_WIDTH / 2;
+  const centerY = selected.y + PERSON_NODE_HEIGHT / 2;
+  let halfWidth = PERSON_NODE_WIDTH / 2;
+  let halfHeight = PERSON_NODE_HEIGHT / 2;
+  for (const id of relativeIds) {
+    const position = positions.get(id);
+    if (!position) continue;
+    halfWidth = Math.max(halfWidth, Math.abs(position.x - centerX), Math.abs(position.x + PERSON_NODE_WIDTH - centerX));
+    halfHeight = Math.max(halfHeight, Math.abs(position.y - centerY), Math.abs(position.y + PERSON_NODE_HEIGHT - centerY));
+  }
+  const zoom = Math.min(1, width * 0.85 / (2 * halfWidth), height * 0.85 / (2 * halfHeight));
+  return { x: width / 2 - centerX * zoom, y: height / 2 - centerY * zoom, zoom };
+}

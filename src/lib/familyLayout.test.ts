@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createFamilyGraph, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
+  createFamilyGraph, familyFocusViewport, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
   PERSON_NODE_WIDTH, visibleFamilyIds,
 } from './familyLayout';
 import type { Person } from '../types';
@@ -59,6 +59,33 @@ describe('family tree layout', () => {
   it('terminates on cyclic parent records', () => {
     const graph = createFamilyGraph([person('a', ['b']), person('b', ['a']), person('other')]);
     expect(visibleFamilyIds(graph, new Set(['a']), 'a')).toEqual(new Set(['a', 'b', 'other']));
+  });
+
+  it('fits immediate relatives around the selected person without moving them off center', () => {
+    const positions = new Map([
+      ['selected', { x: 100, y: 300 }],
+      ['parent', { x: 0, y: 44 }],
+      ['partner', { x: 296, y: 300 }],
+      ['child', { x: 150, y: 556 }],
+    ]);
+    const width = 390;
+    const height = 300;
+    const viewport = familyFocusViewport(positions, 'selected', ['parent', 'partner', 'child'], width, height)!;
+    const { zoom } = viewport;
+    const centerX = 100 + PERSON_NODE_WIDTH / 2;
+    const centerY = 300 + PERSON_NODE_HEIGHT / 2;
+    expect(viewport.x + centerX * zoom).toBeCloseTo(width / 2);
+    expect(viewport.y + centerY * zoom).toBeCloseTo(height / 2);
+    for (const id of ['selected', 'parent', 'partner', 'child']) {
+      const position = positions.get(id)!;
+      expect(Math.abs(position.x - centerX) * zoom).toBeLessThanOrEqual(width * 0.425);
+      expect(Math.abs(position.x + PERSON_NODE_WIDTH - centerX) * zoom).toBeLessThanOrEqual(width * 0.425);
+      expect(Math.abs(position.y - centerY) * zoom).toBeLessThanOrEqual(height * 0.425);
+      expect(Math.abs(position.y + PERSON_NODE_HEIGHT - centerY) * zoom).toBeLessThanOrEqual(height * 0.425);
+    }
+    expect(zoom).toBeGreaterThan(0);
+    expect(familyFocusViewport(positions, 'selected', [], 390, 300)?.zoom).toBe(1);
+    expect(familyFocusViewport(positions, 'selected', [], 0, 300)).toBeNull();
   });
 
   it('positions hundreds of people without overlapping nodes', () => {

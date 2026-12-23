@@ -149,4 +149,27 @@ describe('PersonPanel member profile permissions', () => {
     await waitFor(() => expect(document.activeElement).toBe(tree));
     tree.remove();
   });
+
+  it('brings the newly selected details below the pinned mobile tree', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    vi.stubGlobal('scrollBy', vi.fn());
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('tree-canvas')
+        ? new DOMRect(0, 0, 375, 400)
+        : new DOMRect(0, 120, 375, 600);
+    });
+    const props = {
+      person,
+      people: [person],
+      treeId: 'tree-id',
+      canManageTree: false,
+      onPeopleChanged: async () => true,
+      onClose: () => undefined,
+    };
+    const { rerender } = render(<div><div className="tree-canvas" /><PersonPanel {...props} /></div>);
+    expect(window.scrollBy).toHaveBeenLastCalledWith({ top: -280, behavior: 'auto' });
+    rerender(<div><div className="tree-canvas" /><PersonPanel {...props} person={{ ...person, id: 'other' }} /></div>);
+    expect(window.scrollBy).toHaveBeenCalledTimes(2);
+    rect.mockRestore();
+  });
 });

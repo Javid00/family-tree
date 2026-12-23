@@ -5,6 +5,7 @@ import App from './App';
 
 const mocks = vi.hoisted(() => ({
   createPerson: vi.fn(),
+  subscribePeople: vi.fn(),
   auth: { user: { id: 'user-1', email: 'person@example.test' }, admin: false, loading: false, passwordRecovery: false },
 }));
 
@@ -16,7 +17,7 @@ vi.mock('./lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } }, get
 vi.mock('./lib/db', () => ({
   createPerson: mocks.createPerson,
   fetchPeople: vi.fn(),
-  subscribePeople: vi.fn(() => () => undefined),
+  subscribePeople: mocks.subscribePeople,
   validatePerson: vi.fn(() => null),
 }));
 vi.mock('./lib/trees', () => ({
@@ -34,7 +35,11 @@ vi.mock('./lib/trees', () => ({
   reviewCreationRequest: vi.fn(),
   reviewJoinRequest: vi.fn(),
 }));
-vi.mock('./components/TreeView', () => ({ TreeView: () => null }));
+vi.mock('./components/TreeView', () => ({
+  TreeView: ({ onSelect, centerRequest }: { onSelect: (id: string) => void; centerRequest: { id: string } | null }) => (
+    <><button type="button" onClick={() => onSelect('person-1')}>Select person</button><span data-testid="center-request">{centerRequest?.id}</span></>
+  ),
+}));
 vi.mock('./components/PersonPanel', () => ({ PersonPanel: () => null }));
 
 describe('first person creation', () => {
@@ -42,8 +47,12 @@ describe('first person creation', () => {
     vi.clearAllMocks();
     window.location.hash = '#/';
     mocks.createPerson.mockResolvedValue({ id: 'person-1' });
+    mocks.subscribePeople.mockImplementation(() => () => undefined);
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it('requires and saves gender when adding the first person', async () => {
     render(<App />);
@@ -64,5 +73,19 @@ describe('first person creation', () => {
       firstName: 'Alex', gender: 'female',
     })));
     await waitFor(() => expect(gender.value).toBe(''));
+  });
+
+  it('requests a centered view when a person is selected on mobile', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    mocks.subscribePeople.mockImplementation((_treeId, onPeople) => {
+      onPeople([{ id: 'person-1', name: 'Alex', parentIds: [], partnerIds: [], createdBy: 'user-1' }]);
+      return () => undefined;
+    });
+    render(<App />);
+    const treeTab = screen.getByRole('button', { name: 'Tree' });
+    await waitFor(() => expect((treeTab as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(treeTab);
+    fireEvent.click(await screen.findByRole('button', { name: 'Select person' }));
+    expect(screen.getByTestId('center-request').textContent).toBe('person-1');
   });
 });

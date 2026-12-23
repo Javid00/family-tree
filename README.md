@@ -48,7 +48,7 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - A gender selection is required when adding a person; existing profiles can remain unspecified.
 - The interactive tree uses recorded people and parent/partner links in a top-down layout over the welcome-page illustration; its faint scenery branches are decorative. Select a person for their profile and highlighted immediate family. Use the person’s +/− control to show or hide descendants (including shared descendants); the selected person and their ancestors remain visible. Search can reveal a hidden person.
 - Drag to pan, use the mouse wheel or zoom controls, and use **Center selected**, **Parents**, **Children**, **Fit visible**, or **Reset view** to navigate. Reset expands all branches. Disconnected people remain visible.
-- On phones, selecting a person opens a scrollable details sheet; close it to return to the tree. The tree also supports touch panning and pinch-to-zoom.
+- On phones, selecting a person centers them and frames their immediate family. The tree remains pinned above the details and editing controls as you scroll. The tree also supports touch panning and pinch-to-zoom.
 - The person panel lists calculated relatives derived from recorded parent/partner links. Labels use the relative's recorded gender where applicable, or gender-neutral wording when it is other or unspecified; partners remain gender-neutral. A half-sibling label requires a distinct recorded parent on each side. Calculated relationships are not saved as new links.
 
 ## Run and verify locally

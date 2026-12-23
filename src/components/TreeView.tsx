@@ -6,7 +6,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import type { Person } from '../types';
 import {
-  createFamilyGraph, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
+  createFamilyGraph, familyFocusViewport, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,
   PERSON_NODE_WIDTH, visibleFamilyIds,
 } from '../lib/familyLayout';
 import PersonNode from './PersonNode';
@@ -34,7 +34,9 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   const [resetPending, setResetPending] = useState(false);
   const [navigationIds, setNavigationIds] = useState<string[] | null>(null);
   const nodesInitialized = useNodesInitialized();
+  const canvasRef = useRef<HTMLDivElement>(null);
   const lastCenterRequest = useRef<Props['centerRequest']>(null);
+  const lastRevealRequest = useRef<Props['centerRequest']>(null);
   const graph = useMemo(() => createFamilyGraph(people), [people]);
   const positions = useMemo(() => layoutFamily(graph), [graph]);
   const visibleIds = useMemo(() => visibleFamilyIds(graph, collapsed, selectedId), [graph, collapsed, selectedId]);
@@ -187,12 +189,41 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   }, [instance, positions, visibleIds]);
 
   useEffect(() => {
-    if (instance && centerRequest && centerRequest !== lastCenterRequest.current && nodesInitialized
-      && renderedIds.has(centerRequest.id) && visibleIds.has(centerRequest.id)) {
-      centerPerson(centerRequest.id, Math.max(0.8, instance.getZoom()));
-      lastCenterRequest.current = centerRequest;
+    if (!instance || !centerRequest || centerRequest === lastCenterRequest.current || !nodesInitialized) return;
+    const mobile = window.matchMedia('(max-width: 700px)').matches;
+    const relatives = mobile ? immediateFamilyIds(graph, centerRequest.id) : new Set<string>();
+    if (mobile && centerRequest !== lastRevealRequest.current) {
+      lastRevealRequest.current = centerRequest;
+      const next = new Set(collapsed);
+      const queue = [centerRequest.id, ...relatives];
+      const visited = new Set<string>();
+      for (let i = 0; i < queue.length; i += 1) {
+        const id = queue[i];
+        if (visited.has(id)) continue;
+        visited.add(id);
+        for (const parent of graph.parents.get(id) ?? []) {
+          next.delete(parent);
+          queue.push(parent);
+        }
+      }
+      if (next.size !== collapsed.size) {
+        setCollapsed(next);
+        return;
+      }
     }
-  }, [centerRequest, centerPerson, instance, nodesInitialized, renderedIds, visibleIds]);
+    if (!renderedIds.has(centerRequest.id) || !visibleIds.has(centerRequest.id)
+      || [...relatives].some((id) => !renderedIds.has(id) || !visibleIds.has(id))) return;
+    const bounds = canvasRef.current?.querySelector('.react-flow')?.getBoundingClientRect();
+    const viewport = mobile && bounds
+      ? familyFocusViewport(positions, centerRequest.id, relatives, bounds.width, bounds.height)
+      : null;
+    if (viewport) {
+      void instance.setViewport(viewport, { duration: 350 });
+    } else {
+      centerPerson(centerRequest.id, Math.max(0.8, instance.getZoom()));
+    }
+    lastCenterRequest.current = centerRequest;
+  }, [centerRequest, centerPerson, collapsed, graph, instance, nodesInitialized, positions, renderedIds, visibleIds]);
 
   const fitPeople = useCallback((ids: Iterable<string>) => {
     const fitNodes = [...ids].filter((id) => visibleIds.has(id)).map((id) => ({ id }));
@@ -238,7 +269,7 @@ function TreeViewContent({ people, selectedId, onSelect, centerRequest }: Props)
   const selectedChildren = selectedId ? graph.children.get(selectedId) : undefined;
 
   return (
-    <div className="tree-canvas" role="region" aria-label="Interactive family tree" tabIndex={-1}>
+    <div ref={canvasRef} className="tree-canvas" role="region" aria-label="Interactive family tree" tabIndex={-1}>
       {hasBranches && (
         <div className="tree-branch-legend" aria-label="Branch key">
           <span><i className="branch-key branch-key--parent" aria-hidden="true" />Parent and child</span>

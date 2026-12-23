@@ -89,6 +89,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       const tree = active.closest('.tree-canvas');
       previousFocusRef.current = tree instanceof HTMLElement ? tree : active;
     }
+    const tree = panel.parentElement?.querySelector<HTMLElement>('.tree-canvas');
+    if (tree) window.scrollBy({ top: panel.getBoundingClientRect().top - tree.getBoundingClientRect().height, behavior: 'auto' });
     panel.scrollTop = 0;
     panel.focus({ preventScroll: true });
   }, [person.id]);

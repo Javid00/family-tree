@@ -199,10 +199,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .app-tabs button { flex: 1; }
   .workspace, .workspace--with-panel { display: flex; flex: 1 0 auto; flex-direction: column; min-height: 0; }
   .tree-canvas { flex: 1 0 360px; height: auto; min-height: 360px; }
-  .tree-toolbar button { font-size: .9rem; }
-  .person-panel { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; max-height: 70vh; max-height: 70dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); border: 1px solid #d7deea; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 28px rgb(23 35 60 / 20%); overscroll-behavior: contain; }
+  .workspace--with-panel .tree-canvas { position: sticky; z-index: 5; top: 0; flex: 0 0 auto; height: min(460px, 52vh); height: min(460px, 52dvh); min-height: 0; }
+  .tree-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+  .tree-toolbar button { flex: 0 0 auto; white-space: nowrap; font-size: .9rem; }
+  .tree-branch-legend span:last-child { display: none; }
+  .person-panel { overflow: visible; padding-bottom: max(16px, env(safe-area-inset-bottom)); border-left: 0; border-top: 1px solid #d7deea; }
   .person-panel:focus-visible { outline: 3px solid #4b79d1; outline-offset: -3px; }
-  .person-panel .panel-heading { position: sticky; z-index: 1; top: -16px; gap: 12px; margin: -16px -16px 0; padding: 12px 16px; border-bottom: 1px solid #d7deea; border-radius: 16px 16px 0 0; background: inherit; }
+  .person-panel .panel-heading { gap: 12px; }
+  .person-panel :is(button, input, select, textarea) { scroll-margin-top: min(460px, 52vh); scroll-margin-top: min(460px, 52dvh); }
+  .panel-avatar, .panel-photo { width: 64px; height: 64px; margin: 8px 0; font-size: 22px; object-fit: cover; }
   .panel-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: 1.2rem; }
   .panel-heading .icon-button { flex: 0 0 44px; }
   .person-details-form textarea { width: 100%; }
