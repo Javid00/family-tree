@@ -79,6 +79,17 @@ export function DateField({ label, value, onChange }: Props) {
       ) : (
         <input type="date" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
       )}
+      {(started || value) && (
+        <button
+          type="button"
+          className="clear-date"
+          aria-label={`Clear ${label.toLowerCase()}`}
+          onClick={() => {
+            setTyped(null);
+            onChange('');
+          }}
+        >Clear date</button>
+      )}
     </fieldset>
   );
 }
