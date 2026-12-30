@@ -45,6 +45,8 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - From **Access & trees**, a user can request a new tree; only a platform admin can approve it. Approval creates the tree and makes the requester its owner.
 - Tree owners/admins can invite users by email and approve/decline join requests. Invitees sign in with the invited email and accept the invitation; other users can discover tree names and request access.
 - Tree owners/admins can rename a tree from the **Manage** section (requires the `rename_tree` migration). Access is unaffected because it is tied to the tree ID.
+- Tree owners/admins can, from **Manage**, remove members, cancel unused invitations and view the latest 50 changes to people. Only the owner (or a platform admin) can remove an admin, and the owner cannot be removed. Photo links already issued to a removed member can keep working for up to an hour.
+- Every member can edit people, photos and relationships; changes are recorded in `people_history`. Replaced or deleted photo files are not kept.
 - Membership is scoped to one tree. People, parent/partner links, and photos are isolated by `tree_id` and row-level/storage policies.
 - A gender selection is required when adding a person; existing profiles can remain unspecified.
 - Birth and death dates can be entered in the Gregorian or Hejri Shamsi (Persian) calendar. Persian dates are converted by the browser and saved and displayed as Gregorian.

@@ -119,6 +119,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .person-dates dt { font-weight: 700; }
 .person-dates dd { margin: 0; }
 .person-details-form { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; }
+.edit-history { max-height: 320px; overflow-y: auto; margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.edit-history li { margin-bottom: 8px; }
+.edit-history small { display: block; }
 .person-details-form h3 { margin: 0; }
 .date-field { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .date-field legend { padding: 0; margin-bottom: 6px; font-weight: 700; }

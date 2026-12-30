@@ -44,19 +44,12 @@ export async function fetchPeople(treeId: string, onError?: (message: string) =>
     .eq('tree_id', treeId);
   if (error) throw new Error(error.message);
   if (!data) return [];
-  return Promise.all(data.map(async (row) => {
-    let photoURL = row.photo_url ?? undefined;
-    if (photoURL && !photoURL.startsWith('http')) {
-      const { data: signed, error: signedError } = await supabase.storage
-        .from('photos')
-        .createSignedUrl(photoURL, 60 * 60);
-      if (signedError) {
-        onError?.(signedError.message);
-        photoURL = undefined;
-      } else {
-        photoURL = signed.signedUrl;
-      }
-    }
+  // Only a person's own storage file is ever loaded, never an address supplied by another member.
+  const ownPhoto = (row: { id: string; photo_url: string | null }) =>
+    ['jpg', 'png', 'webp'].map((extension) => `${treeId}/${row.id}.${extension}`).find((path) => path === row.photo_url);
+  const photoURLs = await signPhotos(data.flatMap((row) => ownPhoto(row) ?? []), onError);
+  return data.map((row) => {
+    const path = ownPhoto(row);
     return {
       id: row.id,
       name: row.name,
@@ -67,35 +60,65 @@ export async function fetchPeople(treeId: string, onError?: (message: string) =>
       city: row.city ?? undefined,
       country: row.country ?? undefined,
       gender: row.gender ?? undefined,
-      photoURL,
+      photoURL: path ? photoURLs.get(path) : undefined,
       notes: row.notes ?? undefined,
       parentIds: row.parent_ids ?? [],
       partnerIds: row.partner_ids ?? [],
       createdBy: row.created_by,
       createdAt: row.created_at,
     };
+  });
+}
+
+// Reusing a signed URL lets the browser use its cached copy of the photo.
+const signedPhotos = new Map<string, { url: string; reuseUntil: number }>();
+
+async function signPhotos(paths: string[], onError?: (message: string) => void): Promise<Map<string, string>> {
+  const now = Date.now();
+  const missing = paths.filter((path) => (signedPhotos.get(path)?.reuseUntil ?? 0) <= now);
+  if (missing.length) {
+    const { data, error } = await supabase.storage.from('photos').createSignedUrls(missing, 60 * 60);
+    if (error) onError?.(error.message);
+    for (const item of data ?? []) {
+      if (item.error || !item.path || !item.signedUrl) onError?.(item.error ?? 'Unable to load a photo.');
+      else signedPhotos.set(item.path, { url: item.signedUrl, reuseUntil: now + 50 * 60 * 1000 });
+    }
+  }
+  return new Map(paths.flatMap((path) => {
+    const signed = signedPhotos.get(path);
+    return signed && signed.reuseUntil > now ? [[path, signed.url] as const] : [];
   }));
 }
 
 export function subscribePeople(treeId: string, callback: (people: Person[]) => void, onError?: (message: string) => void): () => void {
   let active = true;
+  let latest = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function load() {
+    const current = ++latest;
     try {
       const people = await fetchPeople(treeId, onError);
-      if (active) callback(people);
+      if (active && current === latest) callback(people);
     } catch (caught) {
       if (active) onError?.(caught instanceof Error ? caught.message : 'Unable to load people.');
     }
   }
 
+  // One action can change several rows, so reload once after the burst of events.
+  function scheduleLoad() {
+    clearTimeout(timer);
+    timer = setTimeout(() => void load(), 300);
+  }
+
   void load();
   const channel = supabase.channel(`people-${treeId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'people', filter: `tree_id=eq.${treeId}` }, () => void load())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'people', filter: `tree_id=eq.${treeId}` }, scheduleLoad)
     .subscribe();
 
   return () => {
     active = false;
+    clearTimeout(timer);
     void supabase.removeChannel(channel);
   };
 }
@@ -126,7 +149,7 @@ export async function createPerson(
       city: input.city?.trim() || null,
       country: input.country?.trim() || null,
       gender: input.gender,
-      photo_url: input.photoURL || null,
+      photo_url: null,
       notes: input.notes || null,
       parent_ids: [],
       partner_ids: [],
@@ -145,7 +168,6 @@ export async function createPerson(
     city: data.city ?? undefined,
     country: data.country ?? undefined,
     gender: data.gender ?? undefined,
-    photoURL: data.photo_url ?? undefined,
     notes: data.notes ?? undefined,
     parentIds: [],
     partnerIds: [],
@@ -180,9 +202,33 @@ export async function updatePersonDetails(
   if (error) throw new Error(error.message);
 }
 
-export async function uploadPhoto(treeId: string, personId: string, file: Blob): Promise<string> {
-  const error = await validatePhoto(file);
+const MAX_PHOTO_SIDE = 640;
+
+async function shrinkPhoto(file: Blob): Promise<Blob> {
+  if (typeof createImageBitmap !== 'function') return file;
+  const image = await createImageBitmap(file);
+  try {
+    const scale = MAX_PHOTO_SIDE / Math.max(image.width, image.height);
+    if (scale >= 1) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob ?? file;
+  } finally {
+    image.close();
+  }
+}
+
+export async function uploadPhoto(treeId: string, personId: string, original: Blob): Promise<string> {
+  const error = await validatePhoto(original);
   if (error) throw new Error(error);
+  const file = await shrinkPhoto(original);
   const contentType = file.type || 'image/jpeg';
   const path = `${treeId}/${personId}.${contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg'}`;
   const { error: uploadError } = await supabase.storage.from('photos').upload(path, file, {
@@ -190,6 +236,7 @@ export async function uploadPhoto(treeId: string, personId: string, file: Blob):
     upsert: true,
   });
   if (uploadError) throw new Error(uploadError.message);
+  signedPhotos.delete(path);
   const { error: updateError } = await supabase
     .from('people')
     .update({ photo_url: path })

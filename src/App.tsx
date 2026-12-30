@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -7,7 +7,7 @@ import { LoginPage } from './pages/Login';
 import { ResetPasswordPage } from './pages/ResetPassword';
 import { JoinPage } from './pages/Join';
 import { SearchBox } from './components/SearchBox';
-import { TreeView } from './components/TreeView';
+import { ManageMembers } from './components/ManageMembers';
 import { FamilyTreeIllustration } from './components/FamilyTreeIllustration';
 import { PersonPanel } from './components/PersonPanel';
 import { GenderSelect } from './components/GenderSelect';
@@ -19,6 +19,8 @@ import {
   reviewCreationRequest, reviewJoinRequest,
 } from './lib/trees';
 import type { Gender, Person, TreeAccessRequest, TreeInvitation, TreeSummary } from './types';
+
+const TreeView = lazy(() => import('./components/TreeView').then((module) => ({ default: module.TreeView })));
 
 function TreePage() {
   const { user, admin } = useAuth();
@@ -45,11 +47,14 @@ function TreePage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [peopleError, setPeopleError] = useState('');
+  const [accessVersion, setAccessVersion] = useState(0);
 
   const selectedTree = trees.find((tree) => tree.id === selectedTreeId) ?? null;
+  const canManageSelected = Boolean(selectedTree && (admin || selectedTree.role === 'owner' || selectedTree.role === 'admin'));
+  const userId = user?.id;
 
   const refreshAccess = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setError('');
     try {
       const [
@@ -70,21 +75,26 @@ function TreePage() {
       setMyJoinRequests(nextJoinRequests);
       setPendingCreationRequests(nextPendingCreation);
       setSelectedTreeId((current) => nextTrees.some((tree) => tree.id === current) ? current : (nextTrees[0]?.id ?? ''));
-      if (selectedTreeId && nextTrees.some((tree) =>
-        tree.id === selectedTreeId && (admin || tree.role === 'owner' || tree.role === 'admin'),
-      )) {
-        setPendingJoinRequests(await listPendingJoinRequests(selectedTreeId));
-      } else {
-        setPendingJoinRequests([]);
-      }
+      setAccessVersion((current) => current + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to load tree access.');
     }
-  }, [admin, selectedTreeId, user]);
+  }, [admin, userId]);
 
   useEffect(() => {
     void refreshAccess();
   }, [refreshAccess]);
+
+  useEffect(() => {
+    let active = true;
+    setPendingJoinRequests([]);
+    if (canManageSelected) {
+      listPendingJoinRequests(selectedTreeId)
+        .then((requests) => { if (active) setPendingJoinRequests(requests); })
+        .catch((caught: Error) => { if (active) setError(caught.message); });
+    }
+    return () => { active = false; };
+  }, [accessVersion, canManageSelected, selectedTreeId]);
 
   useEffect(() => {
     setNewName(selectedTree?.name ?? '');
@@ -324,7 +334,7 @@ function TreePage() {
               )}
             </section>
 
-            {selectedTree && (admin || selectedTree.role === 'owner' || selectedTree.role === 'admin') && (
+            {selectedTree && canManageSelected && (
               <section className="card access-card">
                 <h2>Manage {selectedTree.name}</h2>
                 <form className="inline-form" onSubmit={submitRename}>
@@ -355,6 +365,13 @@ function TreePage() {
                     </div>
                   )) : <p>No pending requests.</p>}
                 </div>
+                <ManageMembers
+                  treeId={selectedTree.id}
+                  currentUserId={userId ?? ''}
+                  canRemoveAdmins={admin || selectedTree.role === 'owner'}
+                  people={people}
+                  refreshKey={accessVersion}
+                />
               </section>
             )}
 
@@ -400,7 +417,9 @@ function TreePage() {
             </section>
           ) : (
             <>
-              <TreeView key={selectedTreeId} people={people} selectedId={selectedId} onSelect={selectTreePerson} centerRequest={centerRequest} />
+              <Suspense fallback={<p role="status">Loading tree…</p>}>
+                <TreeView key={selectedTreeId} people={people} selectedId={selectedId} onSelect={selectTreePerson} centerRequest={centerRequest} />
+              </Suspense>
               {selected && <PersonPanel
                 person={selected}
                 people={people}

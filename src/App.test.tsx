@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   createPerson: vi.fn(),
   subscribePeople: vi.fn(),
   renameTree: vi.fn(),
+  removeTreeMember: vi.fn(),
   auth: { user: { id: 'user-1', email: 'person@example.test' }, admin: false, loading: false, passwordRecovery: false },
 }));
 
@@ -33,6 +34,14 @@ vi.mock('./lib/trees', () => ({
   listPendingCreationRequests: vi.fn(async () => []),
   listPendingJoinRequests: vi.fn(async () => []),
   renameTree: mocks.renameTree,
+  removeTreeMember: mocks.removeTreeMember,
+  cancelTreeInvitation: vi.fn(),
+  listEditHistory: vi.fn(async () => []),
+  listPendingInvitations: vi.fn(async () => []),
+  listTreeMembers: vi.fn(async () => [
+    { user_id: 'user-1', email: 'person@example.test', role: 'owner' },
+    { user_id: 'user-2', email: 'cousin@example.test', role: 'member' },
+  ]),
   requestTreeAccess: vi.fn(),
   reviewCreationRequest: vi.fn(),
   reviewJoinRequest: vi.fn(),
@@ -85,6 +94,14 @@ describe('first person creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rename tree' }));
     await waitFor(() => expect(mocks.renameTree).toHaveBeenCalledWith('tree-1', 'New name'));
     await screen.findByText('Tree renamed.');
+  });
+
+  it('lets an owner remove another member after confirming', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove cousin@example.test' }));
+    await waitFor(() => expect(mocks.removeTreeMember).toHaveBeenCalledWith('tree-1', 'user-2'));
+    expect(screen.queryByRole('button', { name: 'Remove person@example.test' })).toBeNull();
   });
 
   it('requests a centered view when a person is selected on mobile', async () => {

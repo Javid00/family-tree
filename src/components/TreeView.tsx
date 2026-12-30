@@ -3,7 +3,6 @@ import ReactFlow, {
   Controls, ReactFlowProvider, useNodesInitialized,
   type Node, type ReactFlowInstance,
 } from 'reactflow';
-import 'reactflow/dist/style.css';
 import type { Person } from '../types';
 import {
   createFamilyGraph, familyFocusViewport, immediateFamilyIds, layoutFamily, PERSON_NODE_HEIGHT,

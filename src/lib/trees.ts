@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { TreeAccessRequest, TreeInvitation, TreeSummary } from '../types';
+import type { HistoryEntry, TreeAccessRequest, TreeInvitation, TreeMember, TreeSummary } from '../types';
 
 async function currentUser() {
   const { data, error } = await supabase.auth.getUser();
@@ -128,6 +128,44 @@ export async function reviewCreationRequest(requestId: string, approve: boolean)
 export async function renameTree(treeId: string, name: string): Promise<void> {
   const { error } = await supabase.rpc('rename_tree', { p_tree_id: treeId, p_name: name });
   if (error) throw new Error(error.message);
+}
+
+export async function listTreeMembers(treeId: string): Promise<TreeMember[]> {
+  const { data, error } = await supabase.rpc('list_tree_members', { p_tree_id: treeId });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function removeTreeMember(treeId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_tree_member', { p_tree_id: treeId, p_user_id: userId });
+  if (error) throw new Error(error.message);
+}
+
+export async function listPendingInvitations(treeId: string): Promise<Array<{ id: string; email: string; role: string }>> {
+  const { data, error } = await supabase
+    .from('tree_invitations')
+    .select('id,email,role')
+    .eq('tree_id', treeId)
+    .is('accepted_by', null)
+    .order('email');
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function cancelTreeInvitation(invitationId: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_tree_invitation', { p_invitation_id: invitationId });
+  if (error) throw new Error(error.message);
+}
+
+export async function listEditHistory(treeId: string): Promise<HistoryEntry[]> {
+  const { data, error } = await supabase
+    .from('people_history')
+    .select('id,actor_email,action,old_data,new_data,created_at')
+    .eq('tree_id', treeId)
+    .order('id', { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export async function requestTreeAccess(treeId: string): Promise<void> {

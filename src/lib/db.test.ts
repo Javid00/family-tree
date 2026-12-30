@@ -6,13 +6,18 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   select: vi.fn(),
   single: vi.fn(),
+  createSignedUrls: vi.fn(),
 }));
 
 vi.mock('./supabase', () => ({
-  supabase: { auth: { getUser: mocks.getUser }, from: mocks.from },
+  supabase: {
+    auth: { getUser: mocks.getUser },
+    from: mocks.from,
+    storage: { from: () => ({ createSignedUrls: mocks.createSignedUrls }) },
+  },
 }));
 
-import { createPerson, validatePerson } from './db';
+import { createPerson, fetchPeople, validatePerson } from './db';
 
 describe('person validation', () => {
   it('allows valid location details', () => {
@@ -43,6 +48,23 @@ describe('person validation', () => {
       expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ tree_id: 'tree-1', gender }));
       expect(created.gender).toBe(gender);
     });
+  });
+
+  it('only loads a person’s own photo file and reuses its signed URL', async () => {
+    const rows = [
+      { id: 'a', name: 'A', photo_url: 'tree-1/a.jpg' },
+      { id: 'b', name: 'B', photo_url: 'https://tracker.example/pixel.png' },
+      { id: 'c', name: 'C', photo_url: 'tree-1/a.jpg' },
+    ];
+    mocks.from.mockReturnValue({ select: () => ({ eq: async () => ({ data: rows, error: null }) }) });
+    mocks.createSignedUrls.mockResolvedValue({ data: [{ path: 'tree-1/a.jpg', signedUrl: 'signed-a', error: null }], error: null });
+
+    const first = await fetchPeople('tree-1');
+    const second = await fetchPeople('tree-1');
+
+    expect(first.map((person) => person.photoURL)).toEqual(['signed-a', undefined, undefined]);
+    expect(second[0].photoURL).toBe('signed-a');
+    expect(mocks.createSignedUrls).toHaveBeenCalledTimes(1);
   });
 
   it('validates split names', () => {
