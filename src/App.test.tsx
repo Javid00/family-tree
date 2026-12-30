@@ -89,7 +89,7 @@ describe('first person creation', () => {
   it('lets an owner rename the selected tree', async () => {
     render(<App />);
     const input = await screen.findByLabelText('Tree name') as HTMLInputElement;
-    expect(input.value).toBe('Family');
+    await waitFor(() => expect(input.value).toBe('Family'));
     fireEvent.change(input, { target: { value: '  New name ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rename tree' }));
     await waitFor(() => expect(mocks.renameTree).toHaveBeenCalledWith('tree-1', 'New name'));
