@@ -4,6 +4,7 @@ import { getCalculatedRelationships, getPotentialSurnameMatches, validateParentL
 import { validatePerson, validatePhoto, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 import { GenderSelect } from './GenderSelect';
+import { DateField } from './DateField';
 
 type Props = {
   person: Person;
@@ -440,8 +441,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
           <label>Gender
             <GenderSelect value={detailsGender} onChange={setDetailsGender} />
           </label>
-          <label>Birth date<input type="date" value={detailsBirthDate} onChange={(event) => setDetailsBirthDate(event.target.value)} /></label>
-          <label>Death date<input type="date" value={detailsDeathDate} onChange={(event) => setDetailsDeathDate(event.target.value)} /></label>
+          <DateField label="Birth date" value={detailsBirthDate} onChange={setDetailsBirthDate} />
+          <DateField label="Death date" value={detailsDeathDate} onChange={setDetailsDeathDate} />
           <label>City where they live<input value={detailsCity} onChange={(event) => setDetailsCity(event.target.value)} maxLength={100} /></label>
           <label>Country where they live<input value={detailsCountry} onChange={(event) => setDetailsCountry(event.target.value)} maxLength={100} /></label>
           <label>Notes<textarea value={detailsNotes} onChange={(event) => setDetailsNotes(event.target.value)} maxLength={1000} rows={4} /></label>
@@ -566,8 +567,8 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
             <label>First name<input value={newFirstName} onChange={(event) => setNewFirstName(event.target.value)} maxLength={100} required /></label>
             <label>Last name<input value={newLastName} onChange={(event) => setNewLastName(event.target.value)} maxLength={100} /></label>
             <label>Gender<GenderSelect value={newGender} onChange={setNewGender} required /></label>
-            <label>Birth date<input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /></label>
-            <label>Death date<input type="date" value={deathDate} onChange={(event) => setDeathDate(event.target.value)} /></label>
+            <DateField label="Birth date" value={birthDate} onChange={setBirthDate} />
+            <DateField label="Death date" value={deathDate} onChange={setDeathDate} />
           </>
         ) : (
           <label>Existing person

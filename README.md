@@ -46,6 +46,7 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - Tree owners/admins can invite users by email and approve/decline join requests. Invitees sign in with the invited email and accept the invitation; other users can discover tree names and request access.
 - Membership is scoped to one tree. People, parent/partner links, and photos are isolated by `tree_id` and row-level/storage policies.
 - A gender selection is required when adding a person; existing profiles can remain unspecified.
+- Birth and death dates can be entered in the Gregorian or Hejri Shamsi (Persian) calendar. Persian dates are converted by the browser and saved and displayed as Gregorian.
 - The interactive tree uses recorded people and parent/partner links in a top-down layout over the welcome-page illustration; its faint scenery branches are decorative. Select a person for their profile and highlighted immediate family. Use the person’s +/− control to show or hide descendants (including shared descendants); the selected person and their ancestors remain visible. Search can reveal a hidden person.
 - Drag to pan, use the mouse wheel or zoom controls, and use **Center selected**, **Parents**, **Children**, **Fit visible**, or **Reset view** to navigate. Reset expands all branches. Disconnected people remain visible.
 - On phones, selecting a person centers them and frames their immediate family. The tree remains pinned above the details and editing controls as you scroll. The tree also supports touch panning and pinch-to-zoom.

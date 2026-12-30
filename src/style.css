@@ -120,6 +120,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .person-dates dd { margin: 0; }
 .person-details-form { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #d7deea; border-radius: 10px; }
 .person-details-form h3 { margin: 0; }
+.date-field { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.date-field legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+.persian-date { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.3fr); gap: 6px; }
 .person-details-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .notes { white-space: pre-wrap; }
 .upload-label { margin: 12px 0; }
