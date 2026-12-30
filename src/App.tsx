@@ -15,7 +15,7 @@ import { createPerson, fetchPeople, subscribePeople, validatePerson } from './li
 import {
   acceptTreeInvitation, createTreeRequest, inviteTreeMember, listAvailableTrees,
   listMyCreationRequests, listMyInvitations, listMyJoinRequests, listMyTrees,
-  listPendingCreationRequests, listPendingJoinRequests, requestTreeAccess,
+  listPendingCreationRequests, listPendingJoinRequests, renameTree, requestTreeAccess,
   reviewCreationRequest, reviewJoinRequest,
 } from './lib/trees';
 import type { Gender, Person, TreeAccessRequest, TreeInvitation, TreeSummary } from './types';
@@ -40,6 +40,7 @@ function TreePage() {
   const [gender, setGender] = useState<Gender | ''>('');
   const [treeName, setTreeName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
+  const [newName, setNewName] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,6 +85,10 @@ function TreePage() {
   useEffect(() => {
     void refreshAccess();
   }, [refreshAccess]);
+
+  useEffect(() => {
+    setNewName(selectedTree?.name ?? '');
+  }, [selectedTree?.id, selectedTree?.name]);
 
   useEffect(() => {
     setPeople([]);
@@ -170,6 +175,12 @@ function TreePage() {
       await createTreeRequest(treeName);
       setTreeName('');
     }, 'Tree creation request sent for platform-admin approval.');
+  }
+
+  async function submitRename(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedTreeId) return;
+    await runAction(() => renameTree(selectedTreeId, newName.trim()), 'Tree renamed.');
   }
 
   async function submitInvite(event: FormEvent) {
@@ -316,6 +327,12 @@ function TreePage() {
             {selectedTree && (admin || selectedTree.role === 'owner' || selectedTree.role === 'admin') && (
               <section className="card access-card">
                 <h2>Manage {selectedTree.name}</h2>
+                <form className="inline-form" onSubmit={submitRename}>
+                  <label htmlFor="rename-tree">Tree name</label>
+                  <p>Renaming does not change who has access.</p>
+                  <input id="rename-tree" value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={100} required />
+                  <button className="primary" type="submit" disabled={busy || !newName.trim() || newName.trim() === selectedTree.name}>Rename tree</button>
+                </form>
                 <form className="inline-form" onSubmit={submitInvite}>
                   <label htmlFor="invite-email">Invite by email</label>
                   <p>New users receive an email invitation. Existing users can accept it under Access & trees.</p>

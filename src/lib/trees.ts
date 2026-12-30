@@ -125,6 +125,11 @@ export async function reviewCreationRequest(requestId: string, approve: boolean)
   if (error) throw new Error(error.message);
 }
 
+export async function renameTree(treeId: string, name: string): Promise<void> {
+  const { error } = await supabase.rpc('rename_tree', { p_tree_id: treeId, p_name: name });
+  if (error) throw new Error(error.message);
+}
+
 export async function requestTreeAccess(treeId: string): Promise<void> {
   const { error } = await supabase.rpc('request_tree_access', { p_tree_id: treeId });
   if (error) throw new Error(error.message);

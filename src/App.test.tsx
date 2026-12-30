@@ -6,6 +6,7 @@ import App from './App';
 const mocks = vi.hoisted(() => ({
   createPerson: vi.fn(),
   subscribePeople: vi.fn(),
+  renameTree: vi.fn(),
   auth: { user: { id: 'user-1', email: 'person@example.test' }, admin: false, loading: false, passwordRecovery: false },
 }));
 
@@ -31,6 +32,7 @@ vi.mock('./lib/trees', () => ({
   listMyTrees: vi.fn(async () => [{ id: 'tree-1', name: 'Family', role: 'owner' }]),
   listPendingCreationRequests: vi.fn(async () => []),
   listPendingJoinRequests: vi.fn(async () => []),
+  renameTree: mocks.renameTree,
   requestTreeAccess: vi.fn(),
   reviewCreationRequest: vi.fn(),
   reviewJoinRequest: vi.fn(),
@@ -73,6 +75,16 @@ describe('first person creation', () => {
       firstName: 'Alex', gender: 'female',
     })));
     await waitFor(() => expect(gender.value).toBe(''));
+  });
+
+  it('lets an owner rename the selected tree', async () => {
+    render(<App />);
+    const input = await screen.findByLabelText('Tree name') as HTMLInputElement;
+    expect(input.value).toBe('Family');
+    fireEvent.change(input, { target: { value: '  New name ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename tree' }));
+    await waitFor(() => expect(mocks.renameTree).toHaveBeenCalledWith('tree-1', 'New name'));
+    await screen.findByText('Tree renamed.');
   });
 
   it('requests a centered view when a person is selected on mobile', async () => {

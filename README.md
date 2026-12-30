@@ -44,6 +44,7 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - Users sign up with email/password and confirm their email.
 - From **Access & trees**, a user can request a new tree; only a platform admin can approve it. Approval creates the tree and makes the requester its owner.
 - Tree owners/admins can invite users by email and approve/decline join requests. Invitees sign in with the invited email and accept the invitation; other users can discover tree names and request access.
+- Tree owners/admins can rename a tree from the **Manage** section (requires the `rename_tree` migration). Access is unaffected because it is tied to the tree ID.
 - Membership is scoped to one tree. People, parent/partner links, and photos are isolated by `tree_id` and row-level/storage policies.
 - A gender selection is required when adding a person; existing profiles can remain unspecified.
 - Birth and death dates can be entered in the Gregorian or Hejri Shamsi (Persian) calendar. Persian dates are converted by the browser and saved and displayed as Gregorian.
