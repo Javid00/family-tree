@@ -54,6 +54,7 @@ Edge Functions use Supabase’s injected service-role environment variable only 
 - Drag to pan, use the mouse wheel or zoom controls, and use **Center selected**, **Parents**, **Children**, **Fit visible**, or **Reset view** to navigate. Reset expands all branches. Disconnected people remain visible.
 - On phones, selecting a person centers them and frames their immediate family. The tree remains pinned above the details and editing controls as you scroll. The tree also supports touch panning and pinch-to-zoom.
 - The person panel lists calculated relatives derived from recorded parent/partner links. Labels use the relative's recorded gender where applicable, or gender-neutral wording when it is other or unspecified; partners remain gender-neutral. A half-sibling label requires a distinct recorded parent on each side. Calculated relationships are not saved as new links.
+- **Add a relative → Sibling** gives the person without parents the other person's parents, so at least one of them needs a recorded parent. For half-siblings, add the shared parent directly instead.
 
 ## Run and verify locally
 

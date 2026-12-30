@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Gender, Person } from '../types';
-import { getCalculatedRelationships, getPotentialSurnameMatches, validateParentLink } from '../lib/relationships';
+import {
+  getCalculatedRelationships, getPotentialSurnameMatches, noParentForSiblingMessage, parentsOf, planSiblingLinks, validateParentLink,
+} from '../lib/relationships';
 import { validatePerson, validatePhoto, createPerson, uploadPhoto, addLink, removeLink, updatePersonDetails, deletePerson } from '../lib/db';
 import { useAuth } from '../context/AuthContext';
 import { GenderSelect } from './GenderSelect';
@@ -55,7 +57,7 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
   const map = Object.fromEntries(people.map((item) => [item.id, item]));
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [kind, setKind] = useState<'parent' | 'child' | 'partner'>('partner');
+  const [kind, setKind] = useState<'' | 'parent' | 'child' | 'partner' | 'sibling'>('');
   const [existingId, setExistingId] = useState('');
   const [newPerson, setNewPerson] = useState(false);
   const [newFirstName, setNewFirstName] = useState('');
@@ -278,8 +280,11 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
     setMessage('');
     let created: Person | null = null;
     try {
+      if (!kind) throw new Error('Choose a relationship.');
       let otherId = existingId;
       if (newPerson) {
+        // A new person has no parents, so fail before creating them.
+        if (kind === 'sibling' && !parentsOf(map, person.id).length) throw new Error(noParentForSiblingMessage(person.name));
         if (!newGender) throw new Error('Gender is required.');
         const name = [newFirstName.trim(), newLastName.trim()].filter(Boolean).join(' ');
         const validation = validatePerson({
@@ -308,6 +313,20 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
         const issue = validateParentLink(nextMap, person.id, otherId);
         if (issue) throw new Error(issue);
         await addLink({ treeId, kind: 'parent', a: person.id, b: otherId });
+      } else if (kind === 'sibling') {
+        const { childId, parentIds } = planSiblingLinks(nextMap, person.id, otherId);
+        const added: string[] = [];
+        try {
+          for (const parentId of parentIds) {
+            await addLink({ treeId, kind: 'parent', a: parentId, b: childId });
+            added.push(parentId);
+          }
+        } catch (caught) {
+          for (const parentId of added) {
+            await removeLink({ treeId, kind: 'parent', a: parentId, b: childId }).catch(() => undefined);
+          }
+          throw caught;
+        }
       } else {
         if (person.partnerIds.includes(otherId) || nextMap[otherId]?.partnerIds.includes(person.id)) {
           throw new Error('This partner link already exists.');
@@ -555,10 +574,12 @@ export function PersonPanel({ person, people, treeId, canManageTree, onPeopleCha
       <form className="add-relative" onSubmit={handleAdd}>
         <h3>Add a relative</h3>
         <label>Relationship of {person.name} to the other person
-          <select value={kind} onChange={(event) => setKind(event.target.value as 'parent' | 'child' | 'partner')}>
+          <select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)} required>
+            <option value="" disabled>Choose a relationship</option>
             <option value="parent">Child of the other person</option>
             <option value="child">Parent of the other person</option>
             <option value="partner">Partner of the other person</option>
+            <option value="sibling">Sibling of the other person</option>
           </select>
         </label>
         <label><input type="checkbox" checked={newPerson} onChange={(event) => setNewPerson(event.target.checked)} /> Create a new person</label>

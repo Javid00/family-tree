@@ -66,6 +66,7 @@ describe('PersonPanel member profile permissions', () => {
       onPeopleChanged={async () => true}
       onClose={() => undefined}
     />);
+    fireEvent.change(screen.getByRole('combobox', { name: /Relationship of/ }), { target: { value: 'partner' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Create a new person' }));
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Alex' } });
     const gender = screen.getByLabelText('Gender') as HTMLSelectElement;
@@ -83,6 +84,35 @@ describe('PersonPanel member profile permissions', () => {
       treeId: 'tree-id', kind: 'partner', a: 'person-id', b: 'new-person',
     }));
     await waitFor(() => expect(gender.value).toBe(''));
+  });
+
+  it('adds a sibling by sharing both parents', async () => {
+    mocks.addLink.mockResolvedValue(undefined);
+    const mother: Person = { ...person, id: 'mother', name: 'Mother' };
+    const father: Person = { ...person, id: 'father', name: 'Father' };
+    const sibling: Person = { ...person, id: 'sibling', name: 'Sam' };
+    const child: Person = { ...person, parentIds: ['mother', 'father'] };
+    render(<PersonPanel person={child} people={[child, mother, father, sibling]} treeId="tree-id"
+      canManageTree={false} onPeopleChanged={async () => true} onClose={() => undefined} />);
+    fireEvent.change(screen.getByRole('combobox', { name: /Relationship of/ }), { target: { value: 'sibling' } });
+    fireEvent.change(screen.getByLabelText('Existing person'), { target: { value: 'sibling' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add relationship' }));
+    await screen.findByText('Relationship added.');
+    expect(mocks.addLink.mock.calls.map(([link]) => link)).toEqual([
+      { treeId: 'tree-id', kind: 'parent', a: 'mother', b: 'sibling' },
+      { treeId: 'tree-id', kind: 'parent', a: 'father', b: 'sibling' },
+    ]);
+  });
+
+  it('asks for a parent before creating a new sibling', async () => {
+    render(<PersonPanel person={person} people={[person]} treeId="tree-id"
+      canManageTree={false} onPeopleChanged={async () => true} onClose={() => undefined} />);
+    fireEvent.change(screen.getByRole('combobox', { name: /Relationship of/ }), { target: { value: 'sibling' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Create a new person' }));
+    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'female' } });
+    fireEvent.submit(screen.getByLabelText('Gender').closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain('Add a parent for Taylor Relative first.');
+    expect(mocks.createPerson).not.toHaveBeenCalled();
   });
 
   it('updates calculated relationship labels when a relative’s gender changes', () => {

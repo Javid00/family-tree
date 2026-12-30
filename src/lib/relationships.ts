@@ -330,6 +330,39 @@ export function getPotentialSurnameMatches(map: PeopleMap, fromId: string): Pers
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function noParentForSiblingMessage(name: string): string {
+  return `Add a parent for ${name} first. Siblings are recorded through shared parents.`;
+}
+
+// Siblings have no link of their own: the one without parents receives the other's parents.
+export function planSiblingLinks(map: PeopleMap, personId: string, otherId: string): { childId: string; parentIds: string[] } {
+  const person = map[personId];
+  const other = map[otherId];
+  if (personId === otherId) throw new Error('A person cannot be linked to themselves.');
+  if (!person || !other) throw new Error('The selected person does not exist.');
+  if (siblingsOf(map, personId).some((sibling) => sibling.id === otherId)) {
+    throw new Error('These people are already siblings.');
+  }
+  const personParents = parentsOf(map, personId).map((parent) => parent.id);
+  const otherParents = parentsOf(map, otherId).map((parent) => parent.id);
+  if (!personParents.length && !otherParents.length) throw new Error(noParentForSiblingMessage(person.name));
+  if (personParents.length && otherParents.length) {
+    throw new Error('These people have different parents recorded. Correct their parents first.');
+  }
+  const childId = personParents.length ? otherId : personId;
+  const parentIds = personParents.length ? personParents : otherParents;
+  let next = map;
+  for (const parentId of parentIds) {
+    const issue = validateParentLink(next, parentId, childId);
+    if (issue) throw new Error(issue);
+    if (map[childId].partnerIds.includes(parentId) || map[parentId].partnerIds.includes(childId)) {
+      throw new Error('Partner and parent links cannot conflict.');
+    }
+    next = { ...next, [childId]: { ...next[childId], parentIds: [...next[childId].parentIds, parentId] } };
+  }
+  return { childId, parentIds };
+}
+
 export function validateParentLink(map: PeopleMap, parentId: string, childId: string): string | null {
   if (parentId === childId) return 'A person cannot be their own parent.';
   const parent = map[parentId];
